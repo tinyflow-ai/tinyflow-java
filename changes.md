@@ -1,5 +1,9 @@
 # Tinyflow-java ChangeLog
 
+## v2.0.8 20260825
+- docs(core): add comprehensive documentation for core components and improve thread safety 
+- refactor(core): replace StringUtil.noText with isNullOrBlank method
+
 ## v2.0.6 20260605
 - refactor(chain): move helper methods and add parameter resolution documentation
 - feat(chain): add parameter resolution method with ignoreRequired option
