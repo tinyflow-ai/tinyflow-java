@@ -21,6 +21,10 @@ import dev.tinyflow.core.util.Maps;
 
 import java.util.Map;
 
+/**
+ * 使用 JavaScript 表达式计算节点或边条件的实现。
+ * 条件执行失败会转换为统一的链路异常，避免把脚本引擎异常泄漏给调度层。
+ */
 public class JsCodeCondition implements NodeCondition, EdgeCondition {
     private String code;
 

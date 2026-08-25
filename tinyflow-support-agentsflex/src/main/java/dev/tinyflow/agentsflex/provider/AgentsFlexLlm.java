@@ -18,6 +18,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.atomic.AtomicReference;
 
+/** Agents-Flex SDK 到 Tinyflow Llm 契约的适配器。 */
 public class AgentsFlexLlm implements Llm {
 
     public static final String METADATA_KEY_LLM_ID = "llm_id";

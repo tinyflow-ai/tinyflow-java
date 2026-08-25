@@ -36,6 +36,10 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * <p>
  * 注意: 分布式环境下需要在 TriggerStore 层提供抢占/锁逻辑（例如 lease/owner 字段）。
  */
+/**
+ * 延迟触发器调度器：负责持久化触发器、安排定时任务、启动后恢复以及周期补偿扫描。
+ * 分布式抢占需要由 TriggerStore 额外提供租约或锁语义。
+ */
 public class TriggerScheduler {
 
     private static final Logger log = LoggerFactory.getLogger(TriggerScheduler.class);

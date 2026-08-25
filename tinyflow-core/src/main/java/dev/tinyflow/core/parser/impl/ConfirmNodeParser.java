@@ -22,6 +22,7 @@ import dev.tinyflow.core.parser.BaseNodeParser;
 
 import java.util.List;
 
+/** 解析确认消息和可选表单参数。 */
 public class ConfirmNodeParser extends BaseNodeParser<ConfirmNode> {
 
     @Override

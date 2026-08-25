@@ -19,6 +19,7 @@ package dev.tinyflow.core.chain.listener;
 import dev.tinyflow.core.chain.Event;
 import dev.tinyflow.core.chain.Chain;
 
+/** 接收流程事件的监听器接口。 */
 public interface ChainEventListener {
     void onEvent(Event event, Chain chain);
 }

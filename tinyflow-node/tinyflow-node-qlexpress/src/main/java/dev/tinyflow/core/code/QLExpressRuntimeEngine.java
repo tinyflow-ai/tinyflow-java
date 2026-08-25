@@ -24,6 +24,7 @@ import dev.tinyflow.core.node.CodeNode;
 import java.util.HashMap;
 import java.util.Map;
 
+/** QLExpress 脚本运行时适配器。 */
 public class QLExpressRuntimeEngine implements CodeRuntimeEngine {
     @Override
     public Map<String, Object> execute(String code, CodeNode node, Chain chain) {

@@ -52,4 +52,7 @@ starter/**/jboot.properties
 *.log
 .logs
 logs
+
+# Local agent instructions
+/AGENTS.md
 *.classpath

@@ -19,6 +19,7 @@ import com.alibaba.fastjson.JSONObject;
 import dev.tinyflow.core.node.SearchEngineNode;
 import dev.tinyflow.core.parser.BaseNodeParser;
 
+/** 解析搜索引擎 provider 和查询参数。 */
 public class SearchEngineNodeParser extends BaseNodeParser<SearchEngineNode> {
 
     @Override

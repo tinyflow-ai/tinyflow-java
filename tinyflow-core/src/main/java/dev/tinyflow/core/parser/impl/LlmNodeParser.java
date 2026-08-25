@@ -8,6 +8,7 @@ import dev.tinyflow.core.parser.BaseNodeParser;
 
 import java.util.List;
 
+/** 解析 LLM provider、模型参数和消息模板配置。 */
 public class LlmNodeParser extends BaseNodeParser<LlmNode> {
 
     @Override

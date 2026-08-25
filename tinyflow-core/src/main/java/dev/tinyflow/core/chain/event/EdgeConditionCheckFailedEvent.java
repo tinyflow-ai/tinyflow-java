@@ -21,6 +21,7 @@ import dev.tinyflow.core.chain.Node;
 
 import java.util.Map;
 
+/** 边条件计算结果为 false 或执行失败事件。 */
 public class EdgeConditionCheckFailedEvent extends BaseEvent {
 
     private final Edge edge;

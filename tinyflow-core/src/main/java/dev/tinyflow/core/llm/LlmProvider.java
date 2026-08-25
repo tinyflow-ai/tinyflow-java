@@ -17,6 +17,7 @@ package dev.tinyflow.core.llm;
 
 
 
+/** 创建或暴露 Llm 实例的扩展接口，通常由 Spring、Solon 等框架实现。 */
 public interface LlmProvider {
 
     Llm getChatModel(Object modelId);

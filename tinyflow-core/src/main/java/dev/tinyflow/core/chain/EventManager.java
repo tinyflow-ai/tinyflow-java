@@ -28,6 +28,9 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
+/**
+ * 工作流事件分发中心，负责按事件类型通知监听器，并隔离单个监听器抛出的异常。
+ */
 public class EventManager {
 
     private static final Logger log = LoggerFactory.getLogger(EventManager.class);

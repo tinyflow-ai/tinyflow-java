@@ -29,6 +29,10 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 
 
+/**
+ * 工作流运行时实例，负责驱动节点、维护链状态并调度后继节点。
+ * <p>Chain 本身不持久化定义；定义由 {@code ChainDefinition} 提供，状态通过仓储读写。</p>
+ */
 public class Chain {
 
     private static final Logger log = LoggerFactory.getLogger(Chain.class);
@@ -94,6 +98,7 @@ public class Chain {
      * @throws ChainUpdateTimeoutException if update cannot succeed within timeout
      */
     public ChainState updateStateSafely(ChainStateModifier modifier) {
+        // 所有状态修改都经过实例锁和重试，保证异步节点不会直接覆盖彼此的更新。
         return updateStateSafely(this.stateInstanceId, modifier);
     }
 

@@ -23,6 +23,7 @@ import groovy.lang.GroovyShell;
 import java.util.HashMap;
 import java.util.Map;
 
+/** Groovy 脚本运行时适配器，通过统一 CodeRuntimeEngine 接入 codeNode。 */
 public class GroovyRuntimeEngine implements CodeRuntimeEngine {
     @Override
     public Map<String, Object> execute(String code, CodeNode node, Chain chain) {

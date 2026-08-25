@@ -20,6 +20,7 @@ import dev.tinyflow.core.chain.Chain;
 
 import java.util.Map;
 
+/** 流程从持久化状态恢复执行事件。 */
 public class ChainResumeEvent extends BaseEvent {
 
     private final Map<String, Object> variables;

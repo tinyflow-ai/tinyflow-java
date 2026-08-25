@@ -19,6 +19,7 @@ package dev.tinyflow.core.chain.event;
 import dev.tinyflow.core.chain.Chain;
 import dev.tinyflow.core.chain.ChainStatus;
 
+/** 流程状态发生变化事件，包含变更前后的状态。 */
 public class ChainStatusChangeEvent extends BaseEvent {
 
     private final ChainStatus status;

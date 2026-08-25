@@ -21,6 +21,7 @@ import dev.tinyflow.core.chain.Node;
 
 import java.util.Map;
 
+/** 接收节点级异常的监听器接口。 */
 public interface NodeErrorListener {
     void onError(Throwable error, Node node, Map<String, Object> nodeResult, Chain chain);
 }

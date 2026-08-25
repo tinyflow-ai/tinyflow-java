@@ -22,6 +22,9 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 
+/**
+ * 节点输入或输出参数定义。参数通过 refType 区分引用链状态、固定值、用户输入和表单输入。
+ */
 public class Parameter implements Serializable, Cloneable {
     protected String id;
     protected String name;

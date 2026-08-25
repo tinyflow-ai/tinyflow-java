@@ -21,6 +21,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 /**
  * @author michael yang (fuhai999@gmail.com)
  */
+/** 创建带统一名称和守护属性线程的工厂，便于线程池日志定位。 */
 public class NamedThreadFactory implements ThreadFactory {
 
     protected static final AtomicInteger POOL_COUNTER = new AtomicInteger(1);

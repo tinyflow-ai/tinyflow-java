@@ -20,6 +20,7 @@ import dev.tinyflow.core.chain.Chain;
 
 import java.util.Map;
 
+/** 流程首次启动事件。 */
 public class ChainStartEvent extends BaseEvent {
 
     private final Map<String, Object> variables;

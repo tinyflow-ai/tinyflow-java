@@ -31,6 +31,7 @@ import java.util.Map;
  * - 明确区分人工干预（SUSPEND）与系统调度（WAITING）
  * - 终态互斥且不可逆，便于状态判断与持久化恢复
  */
+/** 流程实例的生命周期状态。终态表示实例不会再调度新的节点。 */
 public enum ChainStatus {
 
     /**

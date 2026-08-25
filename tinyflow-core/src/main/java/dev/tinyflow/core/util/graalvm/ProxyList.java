@@ -21,6 +21,7 @@ import org.graalvm.polyglot.proxy.ProxyArray;
 
 import java.util.List;
 
+/** 将 Java List 暴露为 JavaScript ProxyArray 的适配器。 */
 public class ProxyList implements ProxyArray {
     private final List<Object> list;
     private final Context context;

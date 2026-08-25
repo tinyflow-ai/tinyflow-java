@@ -18,6 +18,7 @@ package dev.tinyflow.core.chain.event;
 import dev.tinyflow.core.chain.Chain;
 import dev.tinyflow.core.chain.runtime.Trigger;
 
+/** 边触发后调度目标节点事件。 */
 public class EdgeTriggerEvent extends BaseEvent {
 
     private final Trigger trigger;

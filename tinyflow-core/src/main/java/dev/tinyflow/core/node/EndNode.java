@@ -22,6 +22,7 @@ import dev.tinyflow.core.util.TextTemplate;
 import java.util.HashMap;
 import java.util.Map;
 
+/** 流程出口节点，按 outputDefs 从链状态整理最终执行结果。 */
 public class EndNode extends BaseNode {
     private boolean normal = true;
     private String message;

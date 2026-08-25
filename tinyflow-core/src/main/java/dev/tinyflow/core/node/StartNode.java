@@ -20,6 +20,7 @@ import dev.tinyflow.core.chain.Chain;
 
 import java.util.Map;
 
+/** 流程入口节点，将调用方传入的变量写入链状态并触发后继节点。 */
 public class StartNode extends BaseNode {
     @Override
     public Map<String, Object> execute(Chain chain) {

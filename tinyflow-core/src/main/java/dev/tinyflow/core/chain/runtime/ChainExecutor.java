@@ -38,6 +38,10 @@ import java.util.concurrent.*;
  * * 不持有长时间运行的 Chain 实例
  * * 支持 async-only 架构
  */
+/**
+ * 流程执行入口，负责创建 Chain、监听终态、处理同步/异步启动及恢复。
+ * Executor 不长期持有 Chain 实例，实例状态由仓储和触发器恢复。
+ */
 public class ChainExecutor {
 
 
@@ -213,7 +217,8 @@ public class ChainExecutor {
      */
     public Map<String, Object> resume(String stateInstanceId, Map<String, Object> variables, Map<String, Object> environment, long timeout, TimeUnit unit) {
         ChainState state = chainStateRepository.load(stateInstanceId);
-        if (state == null) {
+        // 内存仓储的 load 会惰性创建状态，因此必须额外检查定义 ID 来区分“新状态”和“可恢复状态”。
+        if (state == null || !StringUtil.hasText(state.getChainDefinitionId())) {
             throw new ChainStateNotFoundException(stateInstanceId);
         }
         Chain chain = createChain(state.getChainDefinitionId(), stateInstanceId);
@@ -232,6 +237,7 @@ public class ChainExecutor {
      * @return 执行结果映射表
      */
     private Map<String, Object> startOrResume(Chain chain, Map<String, Object> variables, Map<String, Object> environment, boolean isResume, long timeout, TimeUnit unit) {
+        // 先注册临时监听器再启动流程，避免极短流程在监听器注册前就完成而丢失终态事件。
         String stateInstanceId = chain.getStateInstanceId();
         CompletableFuture<Map<String, Object>> future = new CompletableFuture<>();
         ChainEventListener listener = (event, c) -> {
@@ -287,7 +293,8 @@ public class ChainExecutor {
             if (err instanceof RuntimeException) {
                 throw (RuntimeException) err;
             } else {
-                throw new RuntimeException("Execution failed", err.getCause());
+                // 使用 err 本身作为 cause，避免 err.getCause() 为空时丢失原始堆栈。
+                throw new RuntimeException("Execution failed", err);
             }
         } finally {
             this.removeEventListener(listener);

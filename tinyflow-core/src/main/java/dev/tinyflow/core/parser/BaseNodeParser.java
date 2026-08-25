@@ -30,6 +30,9 @@ import java.util.Collections;
 import java.util.List;
 
 
+/**
+ * 节点解析器模板，统一处理节点公共字段，再由子类解析 data 中的业务配置。
+ */
 public abstract class BaseNodeParser<T extends BaseNode> implements NodeParser<T> {
 
     private static final JSONObject EMPTY_JSON_OBJECT = new JSONObject(Collections.emptyMap());
@@ -66,12 +69,16 @@ public abstract class BaseNodeParser<T extends BaseNode> implements NodeParser<T
             parameter.setId(parameterJsonObject.getString("id"));
             parameter.setName(parameterJsonObject.getString("name"));
             parameter.setDescription(parameterJsonObject.getString("description"));
-            parameter.setDataType(DataType.ofValue(parameterJsonObject.getString("dataType")));
+            // Parameter 默认类型是 String；只有 JSON 明确提供了合法类型时才覆盖默认值。
+            DataType dataType = DataType.ofValue(parameterJsonObject.getString("dataType"));
+            if (dataType != null) {
+                parameter.setDataType(dataType);
+            }
             parameter.setRef(parameterJsonObject.getString("ref"));
             parameter.setValue(parameterJsonObject.getString("value"));
             parameter.setDefaultValue(parameterJsonObject.getString("defaultValue"));
             parameter.setRefType(RefType.ofValue(parameterJsonObject.getString("refType")));
-            parameter.setDataType(DataType.ofValue(parameterJsonObject.getString("dataType")));
+            // 兼容缺少 dataType 的旧流程 JSON，避免把默认 String 覆盖成 null。
             parameter.setRequired(parameterJsonObject.getBooleanValue("required"));
             parameter.setDefaultValue(parameterJsonObject.getString("defaultValue"));
 

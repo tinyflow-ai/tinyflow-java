@@ -28,6 +28,9 @@ import dev.tinyflow.core.util.StringUtil;
 import java.util.HashMap;
 import java.util.Map;
 
+/**
+ * XYFlow 流程 JSON 解析器。解析器只负责把 JSON 转换为运行时模型，业务校验由后续校验器负责。
+ */
 public class ChainParser {
 
     private final Map<String, NodeParser<?>> nodeParserMap;
@@ -50,6 +53,7 @@ public class ChainParser {
 
 
     public ChainDefinition parse(String jsonString) {
+        // 先解析顶层 nodes/edges，再交给重载方法处理，保证字符串和对象入口行为一致。
         if (StringUtil.noText(jsonString)) {
             throw new IllegalStateException("jsonString is empty");
         }
@@ -63,7 +67,8 @@ public class ChainParser {
 
 
     public ChainDefinition parse(JSONObject chainJSONObject, JSONArray nodes, JSONArray edges) {
-        if (CollectionUtil.noItems(nodes) || CollectionUtil.noItems(edges)) {
+        // edges 为空并不代表流程无效，单节点流程或编辑中的流程仍然需要先完成节点解析。
+        if (CollectionUtil.noItems(nodes)) {
             return null;
         }
 

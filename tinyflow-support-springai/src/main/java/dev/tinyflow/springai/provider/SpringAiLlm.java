@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+/** Spring AI ChatModel 到 Tinyflow Llm 契约的适配器。 */
 public class SpringAiLlm implements Llm {
 
     private ChatModel chatModel;

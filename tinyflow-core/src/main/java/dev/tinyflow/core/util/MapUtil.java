@@ -23,6 +23,7 @@ import org.slf4j.LoggerFactory;
 import java.util.*;
 import java.util.function.Function;
 
+/** Map 访问和嵌套路径操作工具，避免业务代码重复处理空值。 */
 public class MapUtil {
     private static final Logger log = LoggerFactory.getLogger(MapUtil.class);
 

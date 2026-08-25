@@ -27,6 +27,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
+/** 调用知识库 provider 检索上下文的节点。 */
 public class KnowledgeNode extends BaseNode {
 
     private static final Logger logger = org.slf4j.LoggerFactory.getLogger(KnowledgeNode.class);

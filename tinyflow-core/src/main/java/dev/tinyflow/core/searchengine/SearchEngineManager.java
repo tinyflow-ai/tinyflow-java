@@ -20,6 +20,7 @@ import dev.tinyflow.core.searchengine.impl.BochaaiSearchEngineImpl;
 import java.util.ArrayList;
 import java.util.List;
 
+/** 搜索引擎 provider 的注册与查找中心。 */
 public class SearchEngineManager {
 
     public List<SearchEngineProvider> providers = new ArrayList<>();

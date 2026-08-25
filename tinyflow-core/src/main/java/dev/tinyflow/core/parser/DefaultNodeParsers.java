@@ -20,6 +20,7 @@ import dev.tinyflow.core.parser.impl.*;
 import java.util.HashMap;
 import java.util.Map;
 
+/** 内置节点类型到解析器的注册表，供 ChainParser.Builder 默认加载。 */
 public class DefaultNodeParsers {
 
     private static final Map<String, NodeParser<?>> defaultNodeParsers = new HashMap<>();

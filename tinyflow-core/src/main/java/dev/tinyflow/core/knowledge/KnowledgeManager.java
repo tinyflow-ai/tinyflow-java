@@ -19,6 +19,7 @@ package dev.tinyflow.core.knowledge;
 import java.util.ArrayList;
 import java.util.List;
 
+/** 知识库 provider 的注册与查找中心。 */
 public class KnowledgeManager {
 
     public List<KnowledgeProvider> providers = new ArrayList<>();

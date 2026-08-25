@@ -22,6 +22,7 @@ import dev.tinyflow.core.parser.BaseNodeParser;
 
 import java.util.List;
 
+/** 解析循环变量并保留循环子流程的扩展入口。 */
 public class LoopNodeParser extends BaseNodeParser<LoopNode> {
 
     @Override

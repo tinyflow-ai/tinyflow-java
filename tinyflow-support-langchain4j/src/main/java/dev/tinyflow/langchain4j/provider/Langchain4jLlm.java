@@ -11,6 +11,7 @@ import dev.tinyflow.core.util.StringUtil;
 import java.util.ArrayList;
 import java.util.List;
 
+/** LangChain4j 模型到 Tinyflow Llm 契约的适配器。 */
 public class Langchain4jLlm implements Llm {
     private ChatModel chatModel;
 

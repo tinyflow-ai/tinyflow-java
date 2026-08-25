@@ -19,6 +19,7 @@ import com.alibaba.fastjson.JSONObject;
 import dev.tinyflow.core.node.CodeNode;
 import dev.tinyflow.core.parser.BaseNodeParser;
 
+/** 解析 codeNode 的脚本内容、引擎和运行选项。 */
 public class CodeNodeParser extends BaseNodeParser<CodeNode> {
 
     @Override

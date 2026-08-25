@@ -24,6 +24,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * 所有工作流节点的运行时基类，定义节点身份、参数、条件和重试配置。
+ * 具体节点只负责自身业务，节点之间的调度由 {@link Chain} 完成。
+ */
 public abstract class Node implements Serializable {
     private static final Logger log = org.slf4j.LoggerFactory.getLogger(Node.class);
 

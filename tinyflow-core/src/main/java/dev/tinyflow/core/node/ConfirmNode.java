@@ -24,6 +24,7 @@ import dev.tinyflow.core.chain.repository.ChainStateField;
 
 import java.util.*;
 
+/** 可暂停流程等待用户表单确认的节点，恢复时将表单值转换为节点输出。 */
 public class ConfirmNode extends BaseNode {
 
     private String message;
@@ -57,6 +58,7 @@ public class ConfirmNode extends BaseNode {
     public Map<String, Object> execute(Chain chain) {
 
         List<Parameter> confirmParameters = new ArrayList<>();
+        // 即使前端没有配置 confirms，也保留默认的 yes/no 确认表单，避免确认节点被静默跳过。
         addConfirmParameter(confirmParameters);
 
         if (confirms != null) {
@@ -66,6 +68,10 @@ public class ConfirmNode extends BaseNode {
                 clone.setRefType(RefType.FORM);
                 confirmParameters.add(clone);
             }
+        }
+
+        if (confirmParameters.isEmpty()) {
+            return Collections.emptyMap();
         }
 
         Map<String, Object> values;

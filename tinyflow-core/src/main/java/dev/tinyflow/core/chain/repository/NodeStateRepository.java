@@ -19,6 +19,7 @@ import dev.tinyflow.core.chain.NodeState;
 
 import java.util.EnumSet;
 
+/** 节点状态持久化接口，更新时接收所属链版本以支持一致性控制。 */
 public interface NodeStateRepository {
 
     NodeState load(String instanceId, String nodeId);

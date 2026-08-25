@@ -27,6 +27,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
+/** 调用搜索引擎 provider 获取外部检索结果的节点。 */
 public class SearchEngineNode extends BaseNode {
 
     private static final Logger logger = org.slf4j.LoggerFactory.getLogger(SearchEngineNode.class);

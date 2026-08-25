@@ -17,6 +17,7 @@ package dev.tinyflow.core.chain.runtime;
 
 import java.util.concurrent.*;
 
+/** 管理进程级共享调度线程池和默认 TriggerScheduler 的运行时入口。 */
 public class ChainRuntime {
 
     private static final int NODE_POOL_CORE = 32;

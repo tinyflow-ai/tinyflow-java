@@ -20,6 +20,7 @@ import java.util.concurrent.*;
 /**
  * @author michael yang (fuhai999@gmail.com)
  */
+/** 项目级线程池工厂，统一线程命名和关闭策略。 */
 public class NamedThreadPools {
 
     public static ExecutorService newFixedThreadPool(String prefix) {

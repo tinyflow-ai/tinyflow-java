@@ -17,6 +17,7 @@ import java.util.List;
  *
  * @author noear 2025/11/27 created
  */
+/** Solon AI 模型到 Tinyflow Llm 契约的适配器。 */
 public class SolonAiLlm implements Llm {
     private ChatModel chatModel;
 

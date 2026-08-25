@@ -23,7 +23,8 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 public class InMemoryChainStateRepository implements ChainStateRepository {
-    private static final Map<String, ChainState> chainStateMap = new ConcurrentHashMap<>();
+    // 仓储实例独享状态，避免不同应用或测试实例之间通过 static Map 互相污染。
+    private final Map<String, ChainState> chainStateMap = new ConcurrentHashMap<>();
 
     @Override
     public ChainState load(String instanceId) {
@@ -35,7 +36,9 @@ public class InMemoryChainStateRepository implements ChainStateRepository {
     }
 
     @Override
-    public boolean tryUpdate(ChainState chainState, EnumSet<ChainStateField> fields) {
+    public synchronized boolean tryUpdate(ChainState chainState, EnumSet<ChainStateField> fields) {
+        // Chain 会在更新前持有实例锁；这里再进行同步，确保版本递增和写入不可被并发更新拆开。
+        chainState.setVersion(chainState.getVersion() + 1);
         chainStateMap.put(chainState.getInstanceId(), chainState);
         return true;
     }

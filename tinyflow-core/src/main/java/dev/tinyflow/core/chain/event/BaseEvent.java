@@ -19,6 +19,7 @@ package dev.tinyflow.core.chain.event;
 import dev.tinyflow.core.chain.Event;
 import dev.tinyflow.core.chain.Chain;
 
+/** 所有链路事件的公共载体，保存事件发生时的 Chain 引用和时间信息。 */
 public class BaseEvent implements Event {
 
     protected final Chain chain;

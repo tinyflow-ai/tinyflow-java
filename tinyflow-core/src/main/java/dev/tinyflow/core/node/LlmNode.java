@@ -25,6 +25,7 @@ import dev.tinyflow.core.util.*;
 import java.io.File;
 import java.util.*;
 
+/** 调用已注册 LLM provider 的节点，负责消息组装、选项解析和结果写回。 */
 public class LlmNode extends BaseNode {
 
     protected String llmId;

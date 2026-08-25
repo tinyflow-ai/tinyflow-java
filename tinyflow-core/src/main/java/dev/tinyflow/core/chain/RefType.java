@@ -18,6 +18,7 @@ package dev.tinyflow.core.chain;
 import com.alibaba.fastjson.annotation.JSONType;
 
 @JSONType(typeName = "RefType")
+/** 参数值来源类型，决定运行时从哪里解析参数。 */
 public enum RefType {
     REF("ref"),
     FIXED("fixed"),

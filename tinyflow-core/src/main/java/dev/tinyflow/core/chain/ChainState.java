@@ -35,6 +35,10 @@ import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
+/**
+ * 流程实例的可持久化状态，包括输入记忆、环境变量、挂起信息、执行结果和版本号。
+ * 节点执行器通过该对象实现暂停、恢复以及跨线程状态传递。
+ */
 public class ChainState implements Serializable {
 
     private String instanceId;

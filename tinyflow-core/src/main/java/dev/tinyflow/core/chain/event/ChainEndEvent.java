@@ -18,6 +18,7 @@ package dev.tinyflow.core.chain.event;
 
 import dev.tinyflow.core.chain.Chain;
 
+/** 流程进入终态事件。 */
 public class ChainEndEvent extends BaseEvent {
 
     public ChainEndEvent(Chain chain) {

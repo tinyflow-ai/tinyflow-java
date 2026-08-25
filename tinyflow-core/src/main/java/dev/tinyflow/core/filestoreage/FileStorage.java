@@ -21,6 +21,7 @@ import dev.tinyflow.core.node.BaseNode;
 import java.io.InputStream;
 import java.util.Map;
 
+/** 文件存储抽象，用于隔离本地、对象存储等文件后端。 */
 public interface FileStorage {
 
     String saveFile(InputStream stream, Map<String, String> headers, BaseNode node, Chain chain);

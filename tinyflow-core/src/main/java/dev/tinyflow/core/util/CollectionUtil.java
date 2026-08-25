@@ -18,6 +18,7 @@ package dev.tinyflow.core.util;
 import java.util.Collection;
 import java.util.List;
 
+/** 集合判空、转换和安全遍历工具。 */
 public class CollectionUtil {
 
     private CollectionUtil() {

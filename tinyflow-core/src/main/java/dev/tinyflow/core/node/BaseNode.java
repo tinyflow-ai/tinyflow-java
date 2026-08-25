@@ -26,6 +26,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+/** 节点公共实现，承载标题、描述、参数和输出定义等前端通用字段。 */
 public abstract class BaseNode extends Node {
 
     protected List<Parameter> parameters;

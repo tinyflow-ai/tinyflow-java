@@ -18,6 +18,7 @@ package dev.tinyflow.core.filestoreage;
 import java.util.ArrayList;
 import java.util.List;
 
+/** 文件存储 provider 的注册与查找中心。 */
 public class FileStorageManager {
 
     public List<FileStorageProvider> providers = new ArrayList<>();

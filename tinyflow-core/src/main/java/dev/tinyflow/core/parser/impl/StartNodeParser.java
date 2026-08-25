@@ -19,6 +19,7 @@ import com.alibaba.fastjson.JSONObject;
 import dev.tinyflow.core.node.StartNode;
 import dev.tinyflow.core.parser.BaseNodeParser;
 
+/** 将 startNode JSON 转换为 StartNode 的解析器。 */
 public class StartNodeParser extends BaseNodeParser<StartNode> {
 
     @Override

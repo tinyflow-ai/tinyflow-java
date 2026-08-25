@@ -19,6 +19,7 @@ import com.alibaba.fastjson.JSONObject;
 import dev.tinyflow.core.node.TemplateNode;
 import dev.tinyflow.core.parser.BaseNodeParser;
 
+/** 解析模板文本节点及其模板变量。 */
 public class TemplateNodeParser extends BaseNodeParser<TemplateNode> {
 
     @Override

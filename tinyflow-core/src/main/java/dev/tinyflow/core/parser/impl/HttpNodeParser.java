@@ -22,6 +22,7 @@ import dev.tinyflow.core.parser.BaseNodeParser;
 
 import java.util.List;
 
+/** 解析 HTTP 方法、地址、请求头和请求体配置。 */
 public class HttpNodeParser extends BaseNodeParser<HttpNode> {
 
     @Override

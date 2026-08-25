@@ -17,6 +17,7 @@ package dev.tinyflow.core.chain;
 
 import java.io.Serializable;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -34,10 +35,11 @@ public class NodeState implements Serializable {
     private int loopCount = 0;
 
     private AtomicInteger triggerCount = new AtomicInteger(0);
-    private List<String> triggerEdgeIds = new ArrayList<>();
+    // 触发边可能由多个异步节点线程追加，使用同步列表避免 ArrayList 并发扩容和写入丢失。
+    private List<String> triggerEdgeIds = Collections.synchronizedList(new ArrayList<String>());
 
     private AtomicInteger executeCount = new AtomicInteger(0);
-    private List<String> executeEdgeIds = new ArrayList<>();
+    private List<String> executeEdgeIds = Collections.synchronizedList(new ArrayList<String>());
 
     ExceptionSummary error;
 
@@ -116,7 +118,8 @@ public class NodeState implements Serializable {
     }
 
     public void setTriggerEdgeIds(List<String> triggerEdgeIds) {
-        this.triggerEdgeIds = triggerEdgeIds;
+        this.triggerEdgeIds = Collections.synchronizedList(new ArrayList<String>(
+                triggerEdgeIds == null ? Collections.<String>emptyList() : triggerEdgeIds));
     }
 
     public AtomicInteger getExecuteCount() {
@@ -132,7 +135,8 @@ public class NodeState implements Serializable {
     }
 
     public void setExecuteEdgeIds(List<String> executeEdgeIds) {
-        this.executeEdgeIds = executeEdgeIds;
+        this.executeEdgeIds = Collections.synchronizedList(new ArrayList<String>(
+                executeEdgeIds == null ? Collections.<String>emptyList() : executeEdgeIds));
     }
 
     public ExceptionSummary getError() {
@@ -160,8 +164,11 @@ public class NodeState implements Serializable {
 
         List<String> shouldBeTriggerIds = inwardEdges.stream().map(Edge::getId).collect(Collectors.toList());
         List<String> triggerEdgeIds = this.triggerEdgeIds;
-        return triggerEdgeIds.size() >= shouldBeTriggerIds.size()
-                && shouldBeTriggerIds.parallelStream().allMatch(triggerEdgeIds::contains);
+        // size 与 contains 必须基于同一份快照，避免判断过程中另一个线程正在追加边 ID。
+        synchronized (triggerEdgeIds) {
+            return triggerEdgeIds.size() >= shouldBeTriggerIds.size()
+                    && shouldBeTriggerIds.stream().allMatch(triggerEdgeIds::contains);
+        }
     }
 
     public void recordTrigger(String fromEdgeId) {

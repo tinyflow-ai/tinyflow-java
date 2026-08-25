@@ -19,6 +19,7 @@ import com.alibaba.fastjson.JSONObject;
 import dev.tinyflow.core.node.KnowledgeNode;
 import dev.tinyflow.core.parser.BaseNodeParser;
 
+/** 解析知识库 provider 和检索参数。 */
 public class KnowledgeNodeParser extends BaseNodeParser<KnowledgeNode> {
 
     @Override

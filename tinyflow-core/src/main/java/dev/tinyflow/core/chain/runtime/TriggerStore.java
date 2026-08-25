@@ -17,6 +17,7 @@ package dev.tinyflow.core.chain.runtime;
 
 import java.util.List;
 
+/** 触发器持久化抽象；生产环境可替换为数据库或分布式队列实现。 */
 public interface TriggerStore {
     Trigger save(Trigger trigger);
 

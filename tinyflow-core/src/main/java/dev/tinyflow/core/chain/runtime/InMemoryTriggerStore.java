@@ -46,7 +46,14 @@ public class InMemoryTriggerStore implements TriggerStore {
 
     @Override
     public List<Trigger> findDue(long uptoTimestamp) {
-        return null;
+        // 周期扫描会传入当前时间；只返回已经到期的触发器，未来触发器继续留在仓储中等待下一次扫描。
+        List<Trigger> due = new ArrayList<>();
+        for (Trigger trigger : store.values()) {
+            if (trigger != null && trigger.getTriggerAt() <= uptoTimestamp) {
+                due.add(trigger);
+            }
+        }
+        return due;
     }
 
     @Override
@@ -54,4 +61,3 @@ public class InMemoryTriggerStore implements TriggerStore {
         return new ArrayList<>(store.values());
     }
 }
-

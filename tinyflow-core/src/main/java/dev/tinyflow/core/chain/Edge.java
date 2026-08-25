@@ -16,6 +16,9 @@
 package dev.tinyflow.core.chain;
 
 
+/**
+ * 流程中的有向连线，连接 source 节点和 target 节点，可附带 JavaScript 条件。
+ */
 public class Edge {
     private String id;
     private String source;

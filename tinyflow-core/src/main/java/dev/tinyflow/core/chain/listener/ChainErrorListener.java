@@ -18,6 +18,7 @@ package dev.tinyflow.core.chain.listener;
 
 import dev.tinyflow.core.chain.Chain;
 
+/** 接收流程级异常的监听器接口。 */
 public interface ChainErrorListener {
     void onError(Throwable error, Chain chain);
 }

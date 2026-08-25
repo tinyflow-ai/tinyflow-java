@@ -24,6 +24,7 @@ import org.graalvm.polyglot.Value;
 import java.util.HashMap;
 import java.util.Map;
 
+/** JavaScript 条件执行工具，统一注入链上下文并转换脚本结果。 */
 public class JsConditionUtil {
 
     // 使用 Context.Builder 构建上下文，线程安全

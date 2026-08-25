@@ -26,6 +26,7 @@ import java.io.ByteArrayOutputStream;
 import java.util.List;
 import java.util.Map;
 
+/** 使用模板引擎将参数渲染为文本结果的节点。 */
 public class TemplateNode extends BaseNode {
 
     private static final Engine engine;

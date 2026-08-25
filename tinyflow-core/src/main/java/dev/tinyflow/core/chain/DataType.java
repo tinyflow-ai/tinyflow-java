@@ -15,6 +15,7 @@
  */
 package dev.tinyflow.core.chain;
 
+/** 前端参数与运行时之间共享的数据类型枚举。 */
 public enum DataType {
     Array("Array"),
     Object("Object"),

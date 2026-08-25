@@ -17,6 +17,7 @@ package dev.tinyflow.core.chain.runtime;
 
 import java.io.Serializable;
 
+/** 持久化的节点触发记录，记录实例、目标节点、触发类型和执行时间。 */
 public class Trigger implements Serializable {
     private String id;
     private String stateInstanceId;
@@ -89,4 +90,3 @@ public class Trigger implements Serializable {
                 '}';
     }
 }
-

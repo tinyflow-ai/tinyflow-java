@@ -20,6 +20,7 @@ import dev.tinyflow.core.chain.ChainState;
 import java.util.EnumSet;
 import java.util.concurrent.TimeUnit;
 
+/** 流程状态持久化接口，生产实现应提供并发更新和实例锁语义。 */
 public interface ChainStateRepository {
 
     ChainState load(String instanceId);

@@ -24,6 +24,10 @@ import java.util.List;
 import java.util.UUID;
 
 
+/**
+ * 从前端 XYFlow JSON 解析出的流程定义，只包含运行时需要的节点和边信息。
+ * 画布位置、选中状态等编辑器字段不会进入该模型。
+ */
 public class ChainDefinition implements Serializable {
     protected String id;
     protected String name;

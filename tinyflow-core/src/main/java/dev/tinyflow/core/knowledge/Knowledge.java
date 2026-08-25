@@ -21,6 +21,7 @@ import dev.tinyflow.core.node.KnowledgeNode;
 import java.util.List;
 import java.util.Map;
 
+/** 知识库检索抽象，节点只依赖该接口而不绑定具体向量数据库。 */
 public interface Knowledge {
     List<Map<String, Object>> search(String keyword, int limit, KnowledgeNode knowledgeNode, Chain chain);
 }

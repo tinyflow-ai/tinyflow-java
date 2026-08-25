@@ -23,6 +23,7 @@ import dev.tinyflow.core.util.TextTemplate;
 
 import java.util.Map;
 
+/** 执行用户代码的节点，具体脚本语言由 CodeRuntimeEngine 选择。 */
 public class CodeNode extends BaseNode {
     protected String engine;
     protected String code;

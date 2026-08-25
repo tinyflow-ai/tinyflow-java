@@ -19,6 +19,7 @@ package dev.tinyflow.core.chain.listener;
 import dev.tinyflow.core.chain.Chain;
 import dev.tinyflow.core.chain.Node;
 
+/** 接收节点输出流式通知的监听器接口。 */
 public interface ChainOutputListener {
     void onOutput(Chain chain, Node node, Object outputMessage);
 }

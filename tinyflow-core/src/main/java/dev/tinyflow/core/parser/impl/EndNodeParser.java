@@ -19,6 +19,7 @@ import com.alibaba.fastjson.JSONObject;
 import dev.tinyflow.core.node.EndNode;
 import dev.tinyflow.core.parser.BaseNodeParser;
 
+/** 将 endNode JSON 转换为 EndNode 的解析器。 */
 public class EndNodeParser extends BaseNodeParser<EndNode> {
 
     @Override

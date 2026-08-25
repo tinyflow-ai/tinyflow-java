@@ -15,6 +15,7 @@
  */
 package dev.tinyflow.core.chain;
 
+/** 节点执行状态，用于恢复时判断节点是否可以再次执行。 */
 public enum NodeStatus {
     READY(0), // 未开始执行
     RUNNING(1), // 已开始执行，执行中...

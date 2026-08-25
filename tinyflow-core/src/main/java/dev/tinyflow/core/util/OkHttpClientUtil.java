@@ -38,6 +38,7 @@ import java.util.logging.Logger;
  * discouraged in production environments.
  * </p>
  */
+/** OkHttp 客户端工厂，集中配置超时、代理和共享连接池。 */
 public final class OkHttpClientUtil {
 
     private static final Logger LOGGER = Logger.getLogger(OkHttpClientUtil.class.getName());

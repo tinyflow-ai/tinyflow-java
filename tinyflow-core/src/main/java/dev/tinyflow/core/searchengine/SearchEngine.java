@@ -21,6 +21,7 @@ import dev.tinyflow.core.node.SearchEngineNode;
 import java.util.List;
 import java.util.Map;
 
+/** 外部搜索引擎统一接口。 */
 public interface SearchEngine {
 
     List<Map<String, Object>> search(String keyword, int limit, SearchEngineNode searchEngineNode, Chain chain);

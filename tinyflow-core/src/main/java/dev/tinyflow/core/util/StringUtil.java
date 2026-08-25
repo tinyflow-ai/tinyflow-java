@@ -15,6 +15,7 @@
  */
 package dev.tinyflow.core.util;
 
+/** 字符串判空、格式化和路径处理工具。 */
 public class StringUtil {
 
     public static boolean noText(String string) {

@@ -35,6 +35,7 @@ import java.util.regex.Pattern;
  * <p>
  * 支持缓存模板与 JSONPath 编译结果，提升性能。
  */
+/** 文本模板渲染工具，负责解析变量占位符并从链状态或环境中取值。 */
 public class TextTemplate {
 
     /**

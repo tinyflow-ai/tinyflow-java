@@ -21,6 +21,7 @@ import dev.tinyflow.core.chain.Node;
 
 import java.util.Map;
 
+/** 节点完成、失败或挂起后的结束事件。 */
 public class NodeEndEvent extends BaseEvent {
 
     private final Node node;

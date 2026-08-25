@@ -35,6 +35,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+/** 根据节点配置发起 HTTP 请求并把响应转换为流程输出的节点。 */
 public class HttpNode extends BaseNode {
 
     private String url;

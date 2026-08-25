@@ -18,6 +18,7 @@ package dev.tinyflow.core.llm;
 import java.util.ArrayList;
 import java.util.List;
 
+/** LLM provider 的注册、查找和生命周期管理中心。 */
 public class LlmManager {
 
     public List<LlmProvider> providers = new ArrayList<>();

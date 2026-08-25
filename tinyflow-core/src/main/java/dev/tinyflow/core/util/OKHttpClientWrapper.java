@@ -26,6 +26,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.Map;
 
+/** 对 HTTP 请求结果做统一封装和异常转换的轻量工具类。 */
 public class OKHttpClientWrapper {
     private static final Logger LOG = LoggerFactory.getLogger(OKHttpClientWrapper.class);
     private static final MediaType JSON_TYPE = MediaType.parse("application/json; charset=utf-8");

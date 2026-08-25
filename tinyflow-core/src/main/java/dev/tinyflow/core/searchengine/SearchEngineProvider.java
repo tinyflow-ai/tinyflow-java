@@ -15,6 +15,7 @@
  */
 package dev.tinyflow.core.searchengine;
 
+/** 创建搜索引擎实现的扩展接口。 */
 public interface SearchEngineProvider {
     SearchEngine getSearchEngine(Object id);
 }

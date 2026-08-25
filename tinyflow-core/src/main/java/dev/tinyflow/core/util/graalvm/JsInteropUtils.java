@@ -23,6 +23,7 @@ import java.util.*;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
+/** GraalVM JavaScript 与 Java 集合、对象之间的互操作辅助类。 */
 public class JsInteropUtils {
 
     public static Value wrapJavaValueForJS(Context context, Object value) {

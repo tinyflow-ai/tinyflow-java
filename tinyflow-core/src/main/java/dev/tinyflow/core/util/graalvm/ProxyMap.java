@@ -23,6 +23,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+/** 将 Java Map 暴露为 JavaScript ProxyObject 的适配器。 */
 public class ProxyMap implements ProxyObject {
     private final Map<Object, Object> map;
     private final Context context;

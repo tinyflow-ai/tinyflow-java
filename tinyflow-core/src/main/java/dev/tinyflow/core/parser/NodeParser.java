@@ -18,6 +18,7 @@ package dev.tinyflow.core.parser;
 import com.alibaba.fastjson.JSONObject;
 import dev.tinyflow.core.chain.Node;
 
+/** 将一个前端节点 JSON 转换为指定运行时节点的扩展接口。 */
 public interface NodeParser<T extends Node> {
 
     ChainParser getChainParser();

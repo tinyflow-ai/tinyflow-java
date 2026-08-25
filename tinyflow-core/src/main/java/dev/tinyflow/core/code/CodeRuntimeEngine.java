@@ -20,6 +20,7 @@ import dev.tinyflow.core.node.CodeNode;
 
 import java.util.Map;
 
+/** 执行脚本代码的统一接口，屏蔽 JavaScript、Groovy、QLExpress 等引擎差异。 */
 public interface CodeRuntimeEngine {
     Map<String, Object> execute(String code, CodeNode node, Chain chain);
 }

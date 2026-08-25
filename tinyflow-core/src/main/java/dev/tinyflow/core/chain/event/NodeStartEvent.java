@@ -19,6 +19,7 @@ package dev.tinyflow.core.chain.event;
 import dev.tinyflow.core.chain.Chain;
 import dev.tinyflow.core.chain.Node;
 
+/** 节点开始执行事件。 */
 public class NodeStartEvent extends BaseEvent {
 
     private final Node node;

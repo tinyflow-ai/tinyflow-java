@@ -16,6 +16,7 @@
 package dev.tinyflow.core.filestoreage;
 
 
+/** 创建文件存储实现的扩展接口。 */
 public interface FileStorageProvider {
     FileStorage getFileStorage();
 }

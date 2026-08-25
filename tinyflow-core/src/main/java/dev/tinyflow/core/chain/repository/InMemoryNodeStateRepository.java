@@ -24,7 +24,8 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public class InMemoryNodeStateRepository implements NodeStateRepository {
 
-    private static final Map<String, NodeState> chainStateMap = new ConcurrentHashMap<>();
+    // 节点状态和链状态一样按仓储实例隔离，避免多个执行器共享可变对象。
+    private final Map<String, NodeState> chainStateMap = new ConcurrentHashMap<>();
 
     @Override
     public NodeState load(String instanceId, String nodeId) {
@@ -38,7 +39,8 @@ public class InMemoryNodeStateRepository implements NodeStateRepository {
     }
 
     @Override
-    public boolean tryUpdate(NodeState newState, EnumSet<NodeStateField> fields, long version) {
+    public synchronized boolean tryUpdate(NodeState newState, EnumSet<NodeStateField> fields, long version) {
+        // 当前内存实现依赖 Chain 的锁保证一致性；同步写入为后续持久化/CAS 实现保留明确边界。
         chainStateMap.put(newState.getChainInstanceId() + "." + newState.getNodeId(), newState);
         return true;
     }

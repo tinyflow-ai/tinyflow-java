@@ -15,6 +15,7 @@
  */
 package dev.tinyflow.core.knowledge;
 
+/** 创建知识库实现的扩展接口。 */
 public interface KnowledgeProvider {
     Knowledge getKnowledge(Object id);
 }

@@ -15,6 +15,7 @@
  */
 package dev.tinyflow.core.code;
 
+/** 为 SPI 或框架适配提供代码引擎实例的扩展接口。 */
 public interface CodeRuntimeEngineProvider {
     CodeRuntimeEngine getCodeRuntimeEngine(Object engineId);
 }

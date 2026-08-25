@@ -30,6 +30,7 @@ import java.io.Serializable;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
+/** 循环节点，按循环变量多次调度其子流程并维护父子实例关系。 */
 public class LoopNode extends BaseNode {
 
     private Parameter loopVar;

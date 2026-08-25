@@ -17,6 +17,7 @@ package dev.tinyflow.core.chain.repository;
 
 import dev.tinyflow.core.chain.ChainDefinition;
 
+/** 流程定义读取接口，执行器通过定义 ID 获取不可变运行时模型。 */
 public interface ChainDefinitionRepository {
 
     ChainDefinition getChainDefinitionById(String id);
