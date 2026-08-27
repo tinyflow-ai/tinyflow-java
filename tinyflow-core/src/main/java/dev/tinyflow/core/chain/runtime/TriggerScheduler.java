@@ -36,6 +36,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * <p>
  * 注意: 分布式环境下需要在 TriggerStore 层提供抢占/锁逻辑（例如 lease/owner 字段）。
  */
+
 /**
  * 延迟触发器调度器：负责持久化触发器、安排定时任务、启动后恢复以及周期补偿扫描。
  * 分布式抢占需要由 TriggerStore 额外提供租约或锁语义。
@@ -78,8 +79,23 @@ public class TriggerScheduler {
     }
 
 
-    public void registerConsumer(TriggerConsumer consumer) {
+    public synchronized void registerConsumer(TriggerConsumer consumer) {
+        if (consumer == null) {
+            throw new IllegalArgumentException("consumer must not be null");
+        }
         this.consumer = consumer;
+        // A scheduler may be constructed before its owner registers the consumer.
+        // Re-schedule persisted work so startup recovery cannot silently discard it.
+        recoverAndSchedulePending();
+    }
+
+    /**
+     * Removes a consumer only when it is the currently registered instance.
+     */
+    public synchronized boolean unregisterConsumer(TriggerConsumer expected) {
+        if (consumer != expected) return false;
+        consumer = null;
+        return true;
     }
 
     /**
@@ -87,6 +103,7 @@ public class TriggerScheduler {
      */
     public Trigger schedule(Trigger trigger) {
         if (closed.get()) throw new IllegalStateException("TriggerScheduler closed");
+        if (trigger == null) throw new IllegalArgumentException("trigger must not be null");
         if (trigger.getId() == null) {
             trigger.setId(UUID.randomUUID().toString());
         }
@@ -114,24 +131,31 @@ public class TriggerScheduler {
         if (closed.get()) return false;
         Trigger t = store.find(triggerId);
         if (t == null) return false;
-        if (consumer == null) {
-            // 无 consumer，仍从 store 中移除
-            store.remove(triggerId);
+        TriggerConsumer currentConsumer = consumer;
+        if (currentConsumer == null || !store.claim(triggerId)) {
             return false;
         }
+        ScheduledFuture<?> sf = scheduledFutures.remove(triggerId);
+        if (sf != null) sf.cancel(false);
         // 在 worker 线程触发 consumer
-        worker.submit(() -> {
-            try {
-                consumer.accept(t, worker);
-            } catch (Exception e) {
-                log.error(e.toString(), e);
-            } finally {
-                // 默认语义：触发后移除
-                store.remove(triggerId);
-                ScheduledFuture<?> sf = scheduledFutures.remove(triggerId);
-                if (sf != null) sf.cancel(false);
-            }
-        });
+        try {
+            worker.submit(() -> {
+                try {
+                    TriggerContext.setCurrentTrigger(t);
+                    currentConsumer.accept(t, worker);
+                } catch (Throwable e) {
+                    log.error(e.toString(), e);
+                } finally {
+                    TriggerContext.clearCurrentTrigger();
+                    store.remove(triggerId);
+                    ScheduledFuture<?> future = scheduledFutures.remove(triggerId);
+                    if (future != null) future.cancel(false);
+                }
+            });
+        } catch (RuntimeException rejected) {
+            store.release(triggerId);
+            throw rejected;
+        }
         return true;
     }
 
@@ -157,27 +181,37 @@ public class TriggerScheduler {
                 return;
             }
 
-            if (consumer != null) {
-                worker.submit(() -> {
-                    try {
-                        TriggerContext.setCurrentTrigger(existing);
-                        consumer.accept(existing, worker);
-                    } catch (Throwable e) {
-                        log.error(e.toString(), e);
-                    } finally {
-                        TriggerContext.clearCurrentTrigger();
-                        store.remove(existing.getId());
-                        scheduledFutures.remove(existing.getId());
-                    }
-                });
-            } else {
-                // 无 consumer，则移除
-                store.remove(existing.getId());
+            TriggerConsumer currentConsumer = consumer;
+            if (currentConsumer != null && store.claim(existing.getId())) {
+                try {
+                    worker.submit(() -> {
+                        try {
+                            TriggerContext.setCurrentTrigger(existing);
+                            currentConsumer.accept(existing, worker);
+                        } catch (Throwable e) {
+                            log.error(e.toString(), e);
+                        } finally {
+                            TriggerContext.clearCurrentTrigger();
+                            store.remove(existing.getId());
+                            scheduledFutures.remove(existing.getId());
+                        }
+                    });
+                } catch (RuntimeException rejected) {
+                    store.release(existing.getId());
+                    throw rejected;
+                }
+            } else if (consumer == null) {
+                // Keep the trigger for startup recovery after consumer registration.
                 scheduledFutures.remove(existing.getId());
             }
         }, delay, TimeUnit.MILLISECONDS);
 
         scheduledFutures.put(trigger.getId(), future);
+        // An immediate trigger may finish before the map insertion above.
+        // Remove only our own completed future so a newer schedule is preserved.
+        if (future.isDone()) {
+            scheduledFutures.remove(trigger.getId(), future);
+        }
     }
 
     private void recoverAndSchedulePending() {
@@ -189,7 +223,7 @@ public class TriggerScheduler {
             }
         } catch (Throwable t) {
             // 忽略单次恢复错误，继续运行
-            t.printStackTrace();
+            log.error("Failed to recover pending triggers", t);
         }
     }
 
@@ -207,22 +241,33 @@ public class TriggerScheduler {
                         continue;
                     }
                     // 直接提交到 worker，让 consumer 处理；并从 store 中移除
-                    if (consumer != null) {
-                        worker.submit(() -> {
-                            try {
-                                consumer.accept(t, worker);
-                            } finally {
-                                store.remove(t.getId());
-                                ScheduledFuture<?> f2 = scheduledFutures.remove(t.getId());
-                                if (f2 != null) f2.cancel(false);
-                            }
-                        });
-                    } else {
-                        store.remove(t.getId());
+                    TriggerConsumer currentConsumer = consumer;
+                    if (currentConsumer != null && store.claim(t.getId())) {
+                        try {
+                            worker.submit(() -> {
+                                try {
+                                    TriggerContext.setCurrentTrigger(t);
+                                    currentConsumer.accept(t, worker);
+                                } catch (Throwable e) {
+                                    log.error(e.toString(), e);
+                                } finally {
+                                    TriggerContext.clearCurrentTrigger();
+                                    store.remove(t.getId());
+                                    ScheduledFuture<?> f2 = scheduledFutures.remove(t.getId());
+                                    if (f2 != null) f2.cancel(false);
+                                }
+                            });
+                        } catch (RuntimeException rejected) {
+                            store.release(t.getId());
+                            throw rejected;
+                        }
+                    } else if (consumer == null) {
+                        // Leave pending work untouched until a consumer is registered.
+                        continue;
                     }
                 }
             } catch (Throwable tt) {
-                tt.printStackTrace();
+                log.error("Trigger periodic scan failed", tt);
             }
         }, scanIntervalMs, scanIntervalMs, TimeUnit.MILLISECONDS);
     }

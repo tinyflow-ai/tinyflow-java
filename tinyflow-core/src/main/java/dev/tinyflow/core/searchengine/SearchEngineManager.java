@@ -17,13 +17,13 @@ package dev.tinyflow.core.searchengine;
 
 import dev.tinyflow.core.searchengine.impl.BochaaiSearchEngineImpl;
 
-import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /** 搜索引擎 provider 的注册与查找中心。 */
 public class SearchEngineManager {
 
-    public List<SearchEngineProvider> providers = new ArrayList<>();
+    public List<SearchEngineProvider> providers = new CopyOnWriteArrayList<>();
 
     private static class ManagerHolder {
         private static final SearchEngineManager INSTANCE = new SearchEngineManager();

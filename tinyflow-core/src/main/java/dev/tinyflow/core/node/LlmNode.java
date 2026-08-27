@@ -133,7 +133,8 @@ public class LlmNode extends BaseNode {
         }
 
 
-        String responseContent = llm.chat(messageInfo, chatOptions, this, chain);
+        Llm.ChatOptions effectiveOptions = chatOptions != null ? chatOptions : new Llm.ChatOptions();
+        String responseContent = llm.chat(messageInfo, effectiveOptions, this, chain);
 
         if (StringUtil.noText(responseContent)) {
             throw new RuntimeException("Can not get response from llm");

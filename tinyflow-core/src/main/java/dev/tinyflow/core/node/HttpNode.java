@@ -29,8 +29,14 @@ import okhttp3.*;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.FilterInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.UnsupportedEncodingException;
 import java.net.URLEncoder;
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -145,68 +151,13 @@ public class HttpNode extends BaseNode {
 
     @Override
     public Map<String, Object> execute(Chain chain) {
-        int maxRetry = 5;
-        long retryInterval = 2000L;
-
-        int attempt = 0;
-        Throwable lastError = null;
-
-        while (attempt < maxRetry) {
-            attempt++;
-
-            try {
-                return doExecute(chain);
-            } catch (Throwable ex) {
-
-                lastError = ex;
-
-                // 判断是否需要重试
-                if (!shouldRetry(ex)) {
-                    throw wrapAsRuntime(ex, attempt);
-                }
-
-                try {
-                    long waitMs = Math.min(
-                            retryInterval * (1L << (attempt - 1)),
-                            10_000L // 最大 10 秒
-                    );
-                    Thread.sleep(waitMs);
-                } catch (InterruptedException ie) {
-                    Thread.currentThread().interrupt();
-                    throw new RuntimeException("HTTP retry interrupted", ie);
-                }
-            }
+        try {
+            // Retry ownership belongs to Chain's common node retry policy. Keeping
+            // retries here as well would multiply external side effects.
+            return doExecute(chain);
+        } catch (IOException error) {
+            throw new RuntimeException("HTTP request failed", error);
         }
-
-        // 理论上不会走到这里
-        throw wrapAsRuntime(lastError, attempt);
-    }
-
-
-    protected boolean shouldRetry(Throwable ex) {
-        if (ex instanceof HttpServerErrorException) {
-            int code = ((HttpServerErrorException) ex).getStatusCode();
-            return code == 503 || code == 504; // 只对特定 5xx 重试
-        }
-
-        // 1. IO 异常（超时、连接失败、Socket 问题）
-        if (ex instanceof IOException) {
-            return true;
-        }
-
-        // 2. 包装过的异常
-        Throwable cause = ex.getCause();
-        return cause instanceof IOException;
-    }
-
-    private RuntimeException wrapAsRuntime(Throwable ex, int attempt) {
-        if (ex instanceof RuntimeException) {
-            return (RuntimeException) ex;
-        }
-        return new RuntimeException(
-                String.format("HttpNode[%s] failed after %d attempt(s)", getName(), attempt),
-                ex
-        );
     }
 
 
@@ -214,6 +165,7 @@ public class HttpNode extends BaseNode {
 
         Map<String, Object> formatParameters = getFormatParameters(chain);
         String newUrl = TextTemplate.of(url).formatToString(formatParameters);
+        validateUrl(newUrl);
 
         Request.Builder reqBuilder = new Request.Builder().url(newUrl);
 
@@ -249,6 +201,13 @@ public class HttpNode extends BaseNode {
                 result.put("body", null);
                 return result;
             }
+            long maxResponseBytes = Long.getLong("tinyflow.http.maxResponseBytes", 10L * 1024L * 1024L);
+            if (maxResponseBytes <= 0) {
+                throw new IOException("tinyflow.http.maxResponseBytes must be positive");
+            }
+            if (body.contentLength() > maxResponseBytes) {
+                throw new IOException("HTTP response exceeds configured limit");
+            }
 
             DataType bodyDataType = null;
             List<Parameter> outputDefs = getOutputDefs();
@@ -262,19 +221,88 @@ public class HttpNode extends BaseNode {
             }
 
             if (bodyDataType == null) {
-                result.put("body", body.string());
+                result.put("body", decodeBody(readBodyBytes(body, maxResponseBytes), body));
             } else if (bodyDataType == DataType.Object || bodyDataType.getValue().startsWith("Array")) {
-                result.put("body", JSON.parse(body.string()));
+                result.put("body", JSON.parse(decodeBody(readBodyBytes(body, maxResponseBytes), body)));
             } else if (bodyDataType == DataType.File) {
-                try (InputStream stream = body.byteStream()) {
+                try (InputStream stream = new LimitedInputStream(body.byteStream(), maxResponseBytes)) {
                     FileStorage fileStorage = FileStorageManager.getInstance().getFileStorage();
                     String fileUrl = fileStorage.saveFile(stream, responseHeaders, this, chain);
                     result.put("body", fileUrl);
                 }
             } else {
-                result.put("body", body.string());
+                result.put("body", decodeBody(readBodyBytes(body, maxResponseBytes), body));
             }
             return result;
+        }
+    }
+
+    private void validateUrl(String value) {
+        try {
+            URI parsed = new URI(value);
+            String scheme = parsed.getScheme();
+            if (!("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme))) {
+                throw new IllegalArgumentException("HTTP node only supports http/https URLs");
+            }
+        } catch (URISyntaxException e) {
+            throw new IllegalArgumentException("Invalid HTTP URL", e);
+        }
+    }
+
+    private byte[] readBodyBytes(ResponseBody body, long maxBytes) throws IOException {
+        try (InputStream input = body.byteStream(); ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            byte[] buffer = new byte[8192];
+            long total = 0;
+            int read;
+            while ((read = input.read(buffer)) != -1) {
+                total += read;
+                if (total > maxBytes) {
+                    throw new IOException("HTTP response exceeds configured limit");
+                }
+                output.write(buffer, 0, read);
+            }
+            return output.toByteArray();
+        }
+    }
+
+    private String decodeBody(byte[] bytes, ResponseBody body) {
+        Charset charset = StandardCharsets.UTF_8;
+        if (body.contentType() != null) {
+            Charset declared = body.contentType().charset(StandardCharsets.UTF_8);
+            if (declared != null) charset = declared;
+        }
+        return new String(bytes, charset);
+    }
+
+    private static final class LimitedInputStream extends FilterInputStream {
+        private long remaining;
+
+        private LimitedInputStream(InputStream input, long maxBytes) {
+            super(input);
+            this.remaining = maxBytes;
+        }
+
+        @Override
+        public int read() throws IOException {
+            if (remaining == 0) {
+                if (super.read() != -1) throw new IOException("HTTP response exceeds configured limit");
+                return -1;
+            }
+            int value = super.read();
+            if (value != -1) remaining--;
+            return value;
+        }
+
+        @Override
+        public int read(byte[] bytes, int offset, int length) throws IOException {
+            if (remaining == 0) {
+                if (super.read() != -1) throw new IOException("HTTP response exceeds configured limit");
+                return -1;
+            }
+            int requested = (int) Math.min((long) length, remaining);
+            int read = super.read(bytes, offset, requested);
+            if (read != -1) remaining -= read;
+            return read;
         }
     }
 

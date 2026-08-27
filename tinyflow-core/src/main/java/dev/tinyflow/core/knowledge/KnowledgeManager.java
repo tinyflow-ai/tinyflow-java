@@ -16,13 +16,13 @@
 package dev.tinyflow.core.knowledge;
 
 
-import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /** 知识库 provider 的注册与查找中心。 */
 public class KnowledgeManager {
 
-    public List<KnowledgeProvider> providers = new ArrayList<>();
+    public List<KnowledgeProvider> providers = new CopyOnWriteArrayList<>();
 
     private static class ManagerHolder {
         private static final KnowledgeManager INSTANCE = new KnowledgeManager();

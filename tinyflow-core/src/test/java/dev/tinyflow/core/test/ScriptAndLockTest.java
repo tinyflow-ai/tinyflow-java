@@ -28,6 +28,7 @@ public class ScriptAndLockTest {
         assertTrue(JsConditionUtil.eval("count > 2", chain, variables));
         assertFalse(JsConditionUtil.eval("count < 2", chain, variables));
         assertEquals(7L, JsConditionUtil.evalLong("count + 4", chain, variables));
+        assertEquals(1L, JsConditionUtil.evalLong("1.75", chain, variables));
     }
 
     @Test(expected = JsCodeException.class)
@@ -68,5 +69,10 @@ public class ScriptAndLockTest {
     @Test(expected = IllegalArgumentException.class)
     public void localLockRejectsBlankInstanceId() {
         new LocalChainLock("", 1, TimeUnit.MILLISECONDS);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void localLockRejectsWhitespaceInstanceId() {
+        new LocalChainLock("   ", 1, TimeUnit.MILLISECONDS);
     }
 }

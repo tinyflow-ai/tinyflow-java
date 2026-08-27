@@ -19,11 +19,12 @@ import dev.tinyflow.core.code.impl.JavascriptRuntimeEngine;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /** 代码运行时引擎注册与查找中心。 */
 public class CodeRuntimeEngineManager {
 
-    public List<CodeRuntimeEngineProvider> providers = new ArrayList<>();
+    public List<CodeRuntimeEngineProvider> providers = new CopyOnWriteArrayList<>();
 
     private static class ManagerHolder {
         private static final CodeRuntimeEngineManager INSTANCE = new CodeRuntimeEngineManager();

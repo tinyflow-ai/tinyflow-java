@@ -30,6 +30,7 @@ import dev.tinyflow.core.util.TextTemplate;
 
 import java.io.IOException;
 import java.io.Serializable;
+import java.math.BigDecimal;
 import java.lang.reflect.Type;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -304,7 +305,7 @@ public class ChainState implements Serializable {
     public static ChainState fromJSON(String jsonString) {
         ParserConfig config = new ParserConfig();
         config.putDeserializer(ChainState.class, new ChainDeserializer());
-        return JSON.parseObject(jsonString, ChainState.class, config, Feature.SupportAutoType);
+        return JSON.parseObject(jsonString, ChainState.class, config);
     }
 
     public String toJSON() {
@@ -325,6 +326,11 @@ public class ChainState implements Serializable {
         this.status = ChainStatus.READY;
         this.message = null;
         this.error = null;
+        this.triggerEdgeIds = null;
+        this.triggerNodeIds = null;
+        this.uncheckedEdgeIds = null;
+        this.uncheckedNodeIds = null;
+        this.version = 0;
     }
 
 
@@ -433,11 +439,11 @@ public class ChainState implements Serializable {
                 value = TextTemplate.of(parameter.getValue())
                         .formatToString(Arrays.asList(formatArgs, getEnvMap(), getStartParameters()));
 
-                if (value == null) {
+                if (value == null || (value instanceof String && StringUtil.noText((String) value))) {
                     value = this.resolveValue(parameter.getName());
                 }
 
-                if (value == null && parameter.getDefaultValue() != null) {
+                if (isNullOrBlank(value) && parameter.getDefaultValue() != null) {
                     value = parameter.getDefaultValue();
                 }
             } else if (refType == RefType.REF) {
@@ -517,7 +523,9 @@ public class ChainState implements Serializable {
                 if (parameter.getDataType() == DataType.Boolean) {
                     value = "true".equalsIgnoreCase((String) value) || "1".equalsIgnoreCase((String) value);
                 } else if (parameter.getDataType() == DataType.Number) {
-                    value = Long.parseLong((String) value);
+                    String number = (String) value;
+                    value = (number.indexOf('.') >= 0 || number.indexOf('e') >= 0 || number.indexOf('E') >= 0)
+                            ? new BigDecimal(number) : Long.parseLong(number);
                 } else if (parameter.getDataType() == DataType.Array) {
                     value = JSON.parseArray((String) value);
                 }

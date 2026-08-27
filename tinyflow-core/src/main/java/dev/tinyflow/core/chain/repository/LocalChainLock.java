@@ -27,10 +27,14 @@ public class LocalChainLock implements ChainLock {
     private final String instanceId;
     private final ReentrantLock lock;
     private final boolean acquired;
+    private boolean closed;
 
     public LocalChainLock(String instanceId, long timeout, TimeUnit unit) {
-        if (instanceId == null || instanceId.isEmpty()) {
+        if (instanceId == null || instanceId.trim().isEmpty()) {
             throw new IllegalArgumentException("instanceId must not be blank");
+        }
+        if (unit == null && timeout > 0) {
+            throw new IllegalArgumentException("unit must not be null for timed lock acquisition");
         }
         this.instanceId = instanceId;
 
@@ -70,10 +74,11 @@ public class LocalChainLock implements ChainLock {
     }
 
     @Override
-    public void close() {
-        if (acquired) {
+    public synchronized void close() {
+        if (acquired && !closed) {
             lock.unlock();
             releaseRef();
+            closed = true;
         }
     }
 

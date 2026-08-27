@@ -20,7 +20,9 @@ import dev.tinyflow.core.util.StringUtil;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 
@@ -34,6 +36,9 @@ public class ChainDefinition implements Serializable {
     protected String description;
     protected List<Node> nodes;
     protected List<Edge> edges;
+    private transient Map<String, Node> nodeIndex;
+    private transient Map<String, List<Edge>> outwardIndex;
+    private transient Map<String, List<Edge>> inwardIndex;
 
     public ChainDefinition() {
     }
@@ -63,45 +68,41 @@ public class ChainDefinition implements Serializable {
     }
 
     public List<Node> getNodes() {
-        return nodes;
+        return nodes == null ? null : Collections.unmodifiableList(nodes);
     }
 
     public void setNodes(List<Node> nodes) {
-        this.nodes = nodes;
+        this.nodes = nodes == null ? null : new ArrayList<>(nodes);
+        rebuildIndexes();
     }
 
     public List<Edge> getEdges() {
-        return edges;
+        return edges == null ? null : Collections.unmodifiableList(edges);
     }
 
     public void setEdges(List<Edge> edges) {
-        this.edges = edges;
+        this.edges = edges == null ? null : new ArrayList<>(edges);
+        rebuildIndexes();
     }
 
     public List<Edge> getOutwardEdge(String nodeId) {
-        List<Edge> result = new ArrayList<>();
-        for (Edge edge : edges) {
-            if (nodeId.equals(edge.getSource())) {
-                result.add(edge);
-            }
-        }
-        return result;
+        ensureIndexes();
+        List<Edge> result = outwardIndex.get(nodeId);
+        return result == null ? Collections.<Edge>emptyList() : Collections.unmodifiableList(result);
     }
 
 
     public List<Edge> getInwardEdge(String nodeId) {
-        List<Edge> result = new ArrayList<>();
-        for (Edge edge : edges) {
-            if (nodeId.equals(edge.getTarget())) {
-                result.add(edge);
-            }
-        }
-        return result;
+        ensureIndexes();
+        List<Edge> result = inwardIndex.get(nodeId);
+        return result == null ? Collections.<Edge>emptyList() : Collections.unmodifiableList(result);
     }
 
     public void addNode(Node node) {
+        if (node == null) throw new IllegalArgumentException("node must not be null");
         if (nodes == null) {
             this.nodes = new ArrayList<>();
+            rebuildIndexes();
         }
 
         if (StringUtil.noText(node.getId())) {
@@ -109,6 +110,8 @@ public class ChainDefinition implements Serializable {
         }
 
         nodes.add(node);
+        ensureIndexes();
+        nodeIndex.put(node.getId(), node);
 
 //        if (this.edges != null) {
 //            for (Edge edge : edges) {
@@ -127,21 +130,21 @@ public class ChainDefinition implements Serializable {
             return null;
         }
 
-        for (Node node : this.nodes) {
-            if (id.equals(node.getId())) {
-                return node;
-            }
-        }
-
-        return null;
+        ensureIndexes();
+        return nodeIndex.get(id);
     }
 
 
     public void addEdge(Edge edge) {
+        if (edge == null) throw new IllegalArgumentException("edge must not be null");
         if (this.edges == null) {
             this.edges = new ArrayList<>();
+            rebuildIndexes();
         }
         this.edges.add(edge);
+        ensureIndexes();
+        outwardIndex.computeIfAbsent(edge.getSource(), k -> new ArrayList<Edge>()).add(edge);
+        inwardIndex.computeIfAbsent(edge.getTarget(), k -> new ArrayList<Edge>()).add(edge);
 
 //        boolean findSource = false, findTarget = false;
 //        for (Node node : this.nodes) {
@@ -160,12 +163,35 @@ public class ChainDefinition implements Serializable {
 
 
     public Edge getEdgeById(String edgeId) {
+        if (this.edges == null || edgeId == null) return null;
         for (Edge edge : this.edges) {
             if (edgeId.equals(edge.getId())) {
                 return edge;
             }
         }
         return null;
+    }
+
+    private void ensureIndexes() {
+        if (nodeIndex == null || outwardIndex == null || inwardIndex == null) rebuildIndexes();
+    }
+
+    private void rebuildIndexes() {
+        nodeIndex = new HashMap<>();
+        outwardIndex = new HashMap<>();
+        inwardIndex = new HashMap<>();
+        if (nodes != null) {
+            for (Node node : nodes) {
+                if (node != null && node.getId() != null) nodeIndex.put(node.getId(), node);
+            }
+        }
+        if (edges != null) {
+            for (Edge edge : edges) {
+                if (edge == null) continue;
+                outwardIndex.computeIfAbsent(edge.getSource(), k -> new ArrayList<Edge>()).add(edge);
+                inwardIndex.computeIfAbsent(edge.getTarget(), k -> new ArrayList<Edge>()).add(edge);
+            }
+        }
     }
 
     public List<Node> getStartNodes() {

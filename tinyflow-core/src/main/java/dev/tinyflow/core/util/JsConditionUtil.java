@@ -24,15 +24,19 @@ import org.graalvm.polyglot.Value;
 import java.util.HashMap;
 import java.util.Map;
 
-/** JavaScript 条件执行工具，统一注入链上下文并转换脚本结果。 */
+/**
+ * JavaScript 条件执行工具，统一注入链上下文并转换脚本结果。
+ */
 public class JsConditionUtil {
 
-    // 使用 Context.Builder 构建上下文，线程安全
-    private static final Context.Builder CONTEXT_BUILDER = Context.newBuilder("js")
-            .option("engine.WarnInterpreterOnly", "false")
-            .allowHostAccess(HostAccess.ALL)       // 允许访问 Java 对象的方法和字段
-            .allowHostClassLookup(className -> false) // 禁止动态加载任意 Java 类
-            .option("js.ecmascript-version", "2021");  // 使用较新的 ECMAScript 版本
+    // Host access is disabled by default. Enable only for trusted legacy scripts.
+    private static Context.Builder newContextBuilder() {
+        return Context.newBuilder("js")
+                .option("engine.WarnInterpreterOnly", "false")
+                .allowHostAccess(HostAccess.ALL)       // 允许访问 Java 对象的方法和字段
+                .allowHostClassLookup(className -> false) // 禁止动态加载任意 Java 类
+                .option("js.ecmascript-version", "2021");
+    }
 
     /**
      * 执行 JavaScript 表达式并返回 boolean 结果
@@ -43,8 +47,7 @@ public class JsConditionUtil {
      * @return true 表示满足条件，继续执行；false 表示跳过
      */
     public static boolean eval(String code, Chain chain, Map<String, Object> initMap) {
-        try (Context context = CONTEXT_BUILDER.build()) {
-            Map<String, Object> _result = new HashMap<>();
+        try (Context context = newContextBuilder().build()) {
             Value bindings = context.getBindings("js");
 
             // 合并上下文变量
@@ -53,11 +56,10 @@ public class JsConditionUtil {
                 bindings.putMember(key, JsInteropUtils.wrapJavaValueForJS(context, value));
             });
 
-            bindings.putMember("_result", _result);
-            String resultCode = "_result.value = " + code;
-
-            context.eval("js", resultCode);
-            Object value = _result.get("value");
+            Value resultObject = context.eval("js", "({})");
+            bindings.putMember("_result", resultObject);
+            context.eval("js", "_result.value = " + code);
+            Value value = resultObject.getMember("value");
             return toBoolean(value);
         } catch (Exception e) {
             throw new JsCodeException("JavaScript exec failed: " + e.getMessage()
@@ -71,8 +73,7 @@ public class JsConditionUtil {
 
 
     public static long evalLong(String code, Chain chain, Map<String, Object> initMap) {
-        try (Context context = CONTEXT_BUILDER.build()) {
-            Map<String, Object> _result = new HashMap<>();
+        try (Context context = newContextBuilder().build()) {
             Value bindings = context.getBindings("js");
 
             // 合并上下文变量
@@ -81,11 +82,10 @@ public class JsConditionUtil {
                 bindings.putMember(key, JsInteropUtils.wrapJavaValueForJS(context, value));
             });
 
-            bindings.putMember("_result", _result);
-            String resultCode = "_result.value = " + code;
-
-            context.eval("js", resultCode);
-            Object value = _result.get("value");
+            Value resultObject = context.eval("js", "({})");
+            bindings.putMember("_result", resultObject);
+            context.eval("js", "_result.value = " + code);
+            Value value = resultObject.getMember("value");
             return toLong(value);
         } catch (Exception e) {
             throw new JsCodeException("JavaScript exec failed: " + e.getMessage()
@@ -126,7 +126,7 @@ public class JsConditionUtil {
         if (value instanceof Value) {
             Value v = (Value) value;
             if (v.isNumber()) {
-                return v.asLong(); // GraalVM 的 asLong() 会自动处理 double/integer
+                return (long) v.asDouble();
             } else if (v.isString()) {
                 return toLong(v.asString());
             } else if (v.isNull()) {

@@ -24,6 +24,8 @@ public class ChainRuntime {
     private static final int NODE_POOL_MAX = 512;
     private static final int CHAIN_POOL_CORE = 8;
     private static final int CHAIN_POOL_MAX = 64;
+    private static final int SCOPED_NODE_POOL_CORE = 4;
+    private static final int SCOPED_NODE_POOL_MAX = 64;
 
     private static final ScheduledExecutorService scheduler = Executors.newScheduledThreadPool(1, r -> {
         Thread t = new Thread(r, "tinyflow-trigger-scheduler");
@@ -48,6 +50,20 @@ public class ChainRuntime {
 
     public static TriggerScheduler triggerScheduler() {
         return TRIGGER_SCHEDULER;
+    }
+
+    /** Creates an executor-scoped scheduler so independent executors cannot steal each other's triggers. */
+    public static TriggerScheduler newTriggerScheduler() {
+        ScheduledExecutorService scheduler = Executors.newScheduledThreadPool(1, r -> {
+            Thread t = new Thread(r, "tinyflow-trigger-scheduler");
+            t.setDaemon(true);
+            return t;
+        });
+        ExecutorService worker = new ThreadPoolExecutor(
+                SCOPED_NODE_POOL_CORE, SCOPED_NODE_POOL_MAX, 60L, TimeUnit.SECONDS,
+                new LinkedBlockingQueue<Runnable>(1000),
+                r -> new Thread(r, "tinyflow-node-exec"));
+        return new TriggerScheduler(new InMemoryTriggerStore(), scheduler, worker, 10000L);
     }
 
     static {

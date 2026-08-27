@@ -49,6 +49,8 @@ public class ChainExecutor {
     private final ChainStateRepository chainStateRepository;
     private final NodeStateRepository nodeStateRepository;
     private final TriggerScheduler triggerScheduler;
+    private final TriggerScheduler.TriggerConsumer triggerConsumer;
+    private final boolean ownsTriggerScheduler;
     private final EventManager eventManager = new EventManager();
 
     private long stateUpdateTimeoutMs = Chain.DEFAULT_STATE_UPDATE_TIMEOUT_MS;
@@ -61,8 +63,10 @@ public class ChainExecutor {
         this.definitionRepository = definitionRepository;
         this.chainStateRepository = chainStateRepository;
         this.nodeStateRepository = nodeStateRepository;
-        this.triggerScheduler = ChainRuntime.triggerScheduler();
-        this.triggerScheduler.registerConsumer(this::accept);
+        this.triggerScheduler = ChainRuntime.newTriggerScheduler();
+        this.ownsTriggerScheduler = true;
+        this.triggerConsumer = this::accept;
+        this.triggerScheduler.registerConsumer(triggerConsumer);
     }
 
 
@@ -74,7 +78,9 @@ public class ChainExecutor {
         this.chainStateRepository = chainStateRepository;
         this.nodeStateRepository = nodeStateRepository;
         this.triggerScheduler = triggerScheduler;
-        this.triggerScheduler.registerConsumer(this::accept);
+        this.ownsTriggerScheduler = false;
+        this.triggerConsumer = this::accept;
+        this.triggerScheduler.registerConsumer(triggerConsumer);
     }
 
 
@@ -154,7 +160,9 @@ public class ChainExecutor {
      */
     public Map<String, Object> executeNode(String definitionId, String nodeId, Map<String, Object> variables) {
         ChainDefinition chainDefinitionById = definitionRepository.getChainDefinitionById(definitionId);
+        if (chainDefinitionById == null) throw new ChainDefinitionNotFoundException(definitionId);
         Node node = chainDefinitionById.getNodeById(nodeId);
+        if (node == null) throw new ChainException("Node not found: " + nodeId);
         Chain temp = createChain(definitionId, null);
         if (variables != null && !variables.isEmpty()) {
             temp.updateStateSafely(s -> {
@@ -175,7 +183,9 @@ public class ChainExecutor {
      */
     public List<Parameter> getNodeParameters(String definitionId, String nodeId) {
         ChainDefinition chainDefinitionById = definitionRepository.getChainDefinitionById(definitionId);
+        if (chainDefinitionById == null) throw new ChainDefinitionNotFoundException(definitionId);
         Node node = chainDefinitionById.getNodeById(nodeId);
+        if (node == null) throw new ChainException("Node not found: " + nodeId);
         return node.getParameters();
     }
 
@@ -348,36 +358,47 @@ public class ChainExecutor {
 
 
     private void accept(Trigger trigger, ExecutorService worker) {
-        ChainState state = chainStateRepository.load(trigger.getStateInstanceId());
-        if (state == null) {
-            throw new ChainException("Chain state not found");
+        try {
+            ChainState state = chainStateRepository.load(trigger.getStateInstanceId());
+            if (state == null) throw new ChainException("Chain state not found");
+            ChainDefinition definition = definitionRepository.getChainDefinitionById(state.getChainDefinitionId());
+            if (definition == null) throw new ChainException("Chain definition not found");
+
+            Chain chain = createChain(state.getChainDefinitionId(), trigger.getStateInstanceId());
+            String nodeId = trigger.getNodeId();
+            if (nodeId == null) throw new ChainException("Node ID not found in trigger.");
+            Node node = definition.getNodeById(nodeId);
+            if (node == null) throw new ChainException("Node not found in definition(id: " + definition.getId() + ")");
+            chain.executeNode(node, trigger);
+        } catch (Throwable error) {
+            markDispatchFailure(trigger.getStateInstanceId(), error);
+            if (error instanceof RuntimeException) throw (RuntimeException) error;
+            throw new ChainException("Trigger dispatch failed", error);
         }
+    }
 
-
-        ChainDefinition definition = definitionRepository.getChainDefinitionById(state.getChainDefinitionId());
-        if (definition == null) {
-            throw new ChainException("Chain definition not found");
+    private void markDispatchFailure(String stateInstanceId, Throwable error) {
+        try {
+            ChainState state = chainStateRepository.load(stateInstanceId);
+            if (state == null || StringUtil.noText(state.getChainDefinitionId())
+                    || (state.getStatus() != null && state.getStatus().isTerminal())) return;
+            try (dev.tinyflow.core.chain.repository.ChainLock lock =
+                         chainStateRepository.getLock(stateInstanceId, stateUpdateTimeoutMs, TimeUnit.MILLISECONDS)) {
+                if (!lock.isAcquired()) return;
+                state.setStatus(ChainStatus.FAILED);
+                state.setError(new ExceptionSummary(error));
+                chainStateRepository.tryUpdate(state, EnumSet.of(ChainStateField.STATUS, ChainStateField.ERROR));
+            }
+        } catch (Throwable ignored) {
+            // The original dispatch error is still propagated; persistence failures are logged by the store layer.
         }
+    }
 
-        Chain chain = new Chain(definition, trigger.getStateInstanceId());
-        chain.setTriggerScheduler(triggerScheduler);
-        chain.setChainStateRepository(chainStateRepository);
-        chain.setNodeStateRepository(nodeStateRepository);
-        chain.setEventManager(eventManager);
-        chain.setStateUpdateTimeoutMs(stateUpdateTimeoutMs);
-        chain.setStateUpdateMaxRetryDelayMs(stateUpdateMaxRetryDelayMs);
-
-        String nodeId = trigger.getNodeId();
-        if (nodeId == null) {
-            throw new ChainException("Node ID not found in trigger.");
+    public void close() {
+        triggerScheduler.unregisterConsumer(triggerConsumer);
+        if (ownsTriggerScheduler) {
+            triggerScheduler.shutdown();
         }
-
-        Node node = definition.getNodeById(nodeId);
-        if (node == null) {
-            throw new ChainException("Node not found in definition(id: " + definition.getId() + ")");
-        }
-
-        chain.executeNode(node, trigger);
     }
 
 

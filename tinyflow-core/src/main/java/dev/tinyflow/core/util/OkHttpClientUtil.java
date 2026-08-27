@@ -44,6 +44,7 @@ public final class OkHttpClientUtil {
     private static final Logger LOGGER = Logger.getLogger(OkHttpClientUtil.class.getName());
 
     private static volatile OkHttpClient.Builder customBuilder;
+    private static volatile OkHttpClient client;
     private static final Object LOCK = new Object();
 
     // Prevent instantiation
@@ -60,6 +61,7 @@ public final class OkHttpClientUtil {
             throw new IllegalArgumentException("Builder must not be null");
         }
         customBuilder = builder;
+        client = null;
     }
 
     /**
@@ -71,16 +73,17 @@ public final class OkHttpClientUtil {
      * </p>
      */
     public static OkHttpClient buildDefaultClient() {
-        OkHttpClient.Builder builder = customBuilder;
-        if (builder != null) {
-            return builder.build();
-        }
+        OkHttpClient current = client;
+        if (current != null) return current;
 
         synchronized (LOCK) {
-            // Double-check in case another thread set it while waiting
-            builder = customBuilder;
+            current = client;
+            if (current != null) return current;
+
+            OkHttpClient.Builder builder = customBuilder;
             if (builder != null) {
-                return builder.build();
+                client = builder.build();
+                return client;
             }
 
             builder = new OkHttpClient.Builder()
@@ -95,7 +98,8 @@ public final class OkHttpClientUtil {
             }
 
             configureProxy(builder);
-            return builder.build();
+            client = builder.build();
+            return client;
         }
     }
 

@@ -15,13 +15,13 @@
  */
 package dev.tinyflow.core.llm;
 
-import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /** LLM provider 的注册、查找和生命周期管理中心。 */
 public class LlmManager {
 
-    public List<LlmProvider> providers = new ArrayList<>();
+    public List<LlmProvider> providers = new CopyOnWriteArrayList<>();
 
     private static class ManagerHolder {
         private static final LlmManager INSTANCE = new LlmManager();

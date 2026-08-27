@@ -17,7 +17,9 @@ package dev.tinyflow.core.chain.runtime;
 
 import java.util.List;
 
-/** 触发器持久化抽象；生产环境可替换为数据库或分布式队列实现。 */
+/**
+ * 触发器持久化抽象；生产环境可替换为数据库或分布式队列实现。
+ */
 public interface TriggerStore {
     Trigger save(Trigger trigger);
 
@@ -28,4 +30,19 @@ public interface TriggerStore {
     List<Trigger> findDue(long uptoTimestamp);
 
     List<Trigger> findAllPending();
+
+    /**
+     * Atomically claims a pending trigger for execution. Persistent stores should
+     * implement this with a compare-and-set or lease. The default keeps source
+     * compatibility for simple stores, but is only best-effort under concurrency.
+     */
+    default boolean claim(String triggerId) {
+        return find(triggerId) != null;
+    }
+
+    /**
+     * Releases a claim when submission to the worker fails.
+     */
+    default void release(String triggerId) {
+    }
 }

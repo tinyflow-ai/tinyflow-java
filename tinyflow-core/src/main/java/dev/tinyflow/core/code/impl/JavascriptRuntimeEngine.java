@@ -27,17 +27,18 @@ import java.util.Map;
 
 public class JavascriptRuntimeEngine implements CodeRuntimeEngine {
 
-    // 使用 Context.Builder 构建上下文，线程安全
-    private static final Context.Builder CONTEXT_BUILDER = Context.newBuilder("js")
-            .option("engine.WarnInterpreterOnly", "false")
-            .allowHostAccess(HostAccess.ALL)       // 允许访问 Java 对象的方法和字段
-            .allowHostClassLookup(className -> false) // 禁止动态加载任意 Java 类
-            .option("js.ecmascript-version", "2021");  // 使用较新的 ECMAScript 版本
+    private static Context.Builder newContextBuilder() {
+        return Context.newBuilder("js")
+                .option("engine.WarnInterpreterOnly", "false")
+                .allowHostAccess(HostAccess.ALL)       // 允许访问 Java 对象的方法和字段
+                .allowHostClassLookup(className -> false) // 禁止动态加载任意 Java 类
+                .option("js.ecmascript-version", "2021");  // 使用较新的 ECMAScript 版本
+    }
 
 
     @Override
     public Map<String, Object> execute(String code, CodeNode node, Chain chain) {
-        try (Context context = CONTEXT_BUILDER.build()) {
+        try (Context context = newContextBuilder().build()) {
             Value bindings = context.getBindings("js");
 
             Map<String, Object> all = chain.getState().getMemory();

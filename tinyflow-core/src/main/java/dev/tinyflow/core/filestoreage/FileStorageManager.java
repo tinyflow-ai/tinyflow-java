@@ -15,13 +15,13 @@
  */
 package dev.tinyflow.core.filestoreage;
 
-import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /** 文件存储 provider 的注册与查找中心。 */
 public class FileStorageManager {
 
-    public List<FileStorageProvider> providers = new ArrayList<>();
+    public List<FileStorageProvider> providers = new CopyOnWriteArrayList<>();
 
     private static class ManagerHolder {
         private static final FileStorageManager INSTANCE = new FileStorageManager();

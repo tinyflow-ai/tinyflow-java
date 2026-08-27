@@ -37,6 +37,10 @@ public class NodeState implements Serializable {
     private AtomicInteger triggerCount = new AtomicInteger(0);
     // 触发边可能由多个异步节点线程追加，使用同步列表避免 ArrayList 并发扩容和写入丢失。
     private List<String> triggerEdgeIds = Collections.synchronizedList(new ArrayList<String>());
+    // Edges received for the current join activation. Historical triggerEdgeIds
+    // is intentionally retained for diagnostics, while this list is consumed
+    // once all inbound edges have arrived.
+    private List<String> pendingTriggerEdgeIds = Collections.synchronizedList(new ArrayList<String>());
 
     private AtomicInteger executeCount = new AtomicInteger(0);
     private List<String> executeEdgeIds = Collections.synchronizedList(new ArrayList<String>());
@@ -122,6 +126,27 @@ public class NodeState implements Serializable {
                 triggerEdgeIds == null ? Collections.<String>emptyList() : triggerEdgeIds));
     }
 
+    public List<String> getPendingTriggerEdgeIds() {
+        if (pendingTriggerEdgeIds == null) {
+            pendingTriggerEdgeIds = Collections.synchronizedList(new ArrayList<String>());
+        }
+        return pendingTriggerEdgeIds;
+    }
+
+    public void setPendingTriggerEdgeIds(List<String> pendingTriggerEdgeIds) {
+        this.pendingTriggerEdgeIds = Collections.synchronizedList(new ArrayList<String>(
+                pendingTriggerEdgeIds == null ? Collections.<String>emptyList() : pendingTriggerEdgeIds));
+    }
+
+    public void clearPendingTriggerEdgeIds() {
+        if (pendingTriggerEdgeIds == null) {
+            pendingTriggerEdgeIds = Collections.synchronizedList(new ArrayList<String>());
+        }
+        synchronized (pendingTriggerEdgeIds) {
+            pendingTriggerEdgeIds.clear();
+        }
+    }
+
     public AtomicInteger getExecuteCount() {
         return executeCount;
     }
@@ -163,7 +188,10 @@ public class NodeState implements Serializable {
         }
 
         List<String> shouldBeTriggerIds = inwardEdges.stream().map(Edge::getId).collect(Collectors.toList());
-        List<String> triggerEdgeIds = this.triggerEdgeIds;
+        if (this.pendingTriggerEdgeIds == null) {
+            this.pendingTriggerEdgeIds = Collections.synchronizedList(new ArrayList<String>());
+        }
+        List<String> triggerEdgeIds = this.pendingTriggerEdgeIds;
         // size 与 contains 必须基于同一份快照，避免判断过程中另一个线程正在追加边 ID。
         synchronized (triggerEdgeIds) {
             return triggerEdgeIds.size() >= shouldBeTriggerIds.size()
@@ -176,7 +204,14 @@ public class NodeState implements Serializable {
         if (fromEdgeId == null) {
             fromEdgeId = "none";
         }
+        if (triggerEdgeIds == null) {
+            triggerEdgeIds = Collections.synchronizedList(new ArrayList<String>());
+        }
+        if (pendingTriggerEdgeIds == null) {
+            pendingTriggerEdgeIds = Collections.synchronizedList(new ArrayList<String>());
+        }
         triggerEdgeIds.add(fromEdgeId);
+        pendingTriggerEdgeIds.add(fromEdgeId);
     }
 
     public void recordExecute(String fromEdgeId) {

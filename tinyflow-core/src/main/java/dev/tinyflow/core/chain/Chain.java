@@ -229,6 +229,9 @@ public class Chain {
             // 需要清空父级 chain 的 Trigger
             TriggerContext.setCurrentTrigger(null);
             updateStateSafely(state -> {
+                if (state.getStatus() != ChainStatus.READY) {
+                    throw new ChainException("Only ready chains can be started: " + stateInstanceId);
+                }
                 EnumSet<ChainStateField> fields = EnumSet.of(ChainStateField.STATUS);
                 state.setStatus(ChainStatus.RUNNING);
 
@@ -345,34 +348,39 @@ public class Chain {
     }
 
     private boolean shouldSkipNode(Node node, String edgeId) {
-        return executeWithLock(stateInstanceId, 10, TimeUnit.SECONDS, () -> {
-            NodeState newState = updateNodeStateSafely(node.id, s -> {
-                s.recordTrigger(edgeId);
-                return EnumSet.of(NodeStateField.TRIGGER_COUNT, NodeStateField.TRIGGER_EDGE_IDS);
-            });
-
-            NodeCondition condition = node.getCondition();
-            if (condition == null) {
-                return false;
+        AtomicReference<Boolean> ready = new AtomicReference<>(Boolean.FALSE);
+        NodeState newState = updateNodeStateSafely(node.id, s -> {
+            s.recordTrigger(edgeId);
+            boolean upstreamReady = s.isUpstreamFullyExecuted();
+            ready.set(upstreamReady);
+            if (upstreamReady) {
+                s.clearPendingTriggerEdgeIds();
             }
-            Map<String, Object> prevResult = Collections.emptyMap();
-            boolean shouldSkipNode = !condition.check(this, newState, prevResult);
-            if (shouldSkipNode) {
-                updateStateSafely(state -> {
-                    state.addUncheckedNodeId(node.id);
-                    return EnumSet.of(ChainStateField.UNCHECKED_NODE_IDS);
-                });
-            } else {
-                updateStateSafely(state -> {
-                    if (state.removeUncheckedNodeId(node.id)) {
-                        return EnumSet.of(ChainStateField.UNCHECKED_NODE_IDS);
-                    } else {
-                        return null;
-                    }
-                });
-            }
-            return shouldSkipNode;
+            return EnumSet.of(NodeStateField.TRIGGER_COUNT, NodeStateField.TRIGGER_EDGE_IDS,
+                    NodeStateField.PENDING_TRIGGER_EDGE_IDS);
         });
+
+        // A node with multiple inbound edges is an AND-join. Do not evaluate its
+        // condition or execute it until the current activation received all edges.
+        if (!ready.get()) {
+            updateStateSafely(state -> {
+                state.addUncheckedNodeId(node.id);
+                return EnumSet.of(ChainStateField.UNCHECKED_NODE_IDS);
+            });
+            return true;
+        }
+
+        NodeCondition condition = node.getCondition();
+        boolean shouldSkipNode = condition != null && !condition.check(this, newState, Collections.emptyMap());
+        updateStateSafely(state -> {
+            if (shouldSkipNode) {
+                state.addUncheckedNodeId(node.id);
+                return EnumSet.of(ChainStateField.UNCHECKED_NODE_IDS);
+            }
+            return state.removeUncheckedNodeId(node.id)
+                    ? EnumSet.of(ChainStateField.UNCHECKED_NODE_IDS) : null;
+        });
+        return shouldSkipNode;
     }
 
 
@@ -677,6 +685,9 @@ public class Chain {
 
     public void resume(Map<String, Object> variables, Map<String, Object> environment) {
         ChainState newState = updateStateSafely(state -> {
+            if (state.getStatus() != ChainStatus.SUSPEND) {
+                throw new ChainException("Only suspended chains can be resumed: " + stateInstanceId);
+            }
             Set<ChainStateField> updateFields = new HashSet<>();
             if (variables != null) {
                 state.getMemory().putAll(variables);

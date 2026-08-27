@@ -19,6 +19,7 @@ import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.JSONArray;
 import com.alibaba.fastjson.JSONObject;
 import dev.tinyflow.core.chain.ChainDefinition;
+import dev.tinyflow.core.chain.ChainException;
 import dev.tinyflow.core.chain.Edge;
 import dev.tinyflow.core.chain.JsCodeCondition;
 import dev.tinyflow.core.chain.Node;
@@ -59,6 +60,7 @@ public class ChainParser {
         }
 
         JSONObject root = JSON.parseObject(jsonString);
+        if (root == null) throw new ChainException("Workflow JSON must be an object");
         JSONArray nodes = root.getJSONArray("nodes");
         JSONArray edges = root.getJSONArray("edges");
 
@@ -68,22 +70,40 @@ public class ChainParser {
 
     public ChainDefinition parse(JSONObject chainJSONObject, JSONArray nodes, JSONArray edges) {
         // edges 为空并不代表流程无效，单节点流程或编辑中的流程仍然需要先完成节点解析。
+        if (chainJSONObject == null) {
+            throw new ChainException("Workflow JSON must not be null");
+        }
         if (CollectionUtil.noItems(nodes)) {
-            return null;
+            throw new ChainException("Workflow must contain at least one node");
         }
 
         ChainDefinition definition = new ChainDefinition();
+        definition.setId(chainJSONObject.getString("id"));
+        definition.setName(chainJSONObject.getString("name"));
+        definition.setDescription(chainJSONObject.getString("description"));
+        java.util.Set<String> nodeIds = new java.util.HashSet<>();
         for (int i = 0; i < nodes.size(); i++) {
             JSONObject nodeObject = nodes.getJSONObject(i);
+            if (nodeObject == null) {
+                throw new ChainException("Node at index " + i + " must not be null");
+            }
 //            if ((parentNode == null && StringUtil.noText(nodeObject.getString("parentId")))
 //                    || (parentNode != null && parentNode.getString("id").equals(nodeObject.getString("parentId")))) {
-                Node node = parseNode(chainJSONObject, nodeObject);
-                if (node != null) {
-                    definition.addNode(node);
+            Node node = parseNode(chainJSONObject, nodeObject);
+            if (node != null) {
+                if (StringUtil.noText(node.getId())) {
+                    throw new ChainException("Node id is required at index " + i);
                 }
+                if (!nodeIds.add(node.getId())) {
+                    throw new ChainException("Duplicate node id: " + node.getId());
+                }
+                definition.addNode(node);
+            }
 //            }
         }
 
+        if (edges == null) edges = new JSONArray();
+        java.util.Set<String> edgeIds = new java.util.HashSet<>();
         for (int i = 0; i < edges.size(); i++) {
 //            JSONObject edgeObject = edges.getJSONObject(i);
 //            JSONObject edgeData = edgeObject.getJSONObject("data");
@@ -98,15 +118,29 @@ public class ChainParser {
 //            }
 
             JSONObject edgeObject = edges.getJSONObject(i);
+            if (edgeObject == null) {
+                throw new ChainException("Edge at index " + i + " must not be null");
+            }
             Edge edge = parseEdge(edgeObject);
             if (edge == null) {
-                continue;
+                throw new ChainException("Invalid edge at index " + i);
+            }
+            if (StringUtil.noText(edge.getId()) || StringUtil.noText(edge.getSource())
+                    || StringUtil.noText(edge.getTarget())) {
+                throw new ChainException("Edge id, source and target are required at index " + i);
+            }
+            if (!edgeIds.add(edge.getId())) {
+                throw new ChainException("Duplicate edge id: " + edge.getId());
             }
 //            if (parentNode == null ||
 //                    //不添加子流程里的第一条 edge（也就是父节点连接子节点的第一条线）
 //                    (!parentNode.getString("id").equals(edgeObject.getString("source")))
 //            ) {
-                definition.addEdge(edge);
+            if (definition.getNodeById(edge.getSource()) == null
+                    || definition.getNodeById(edge.getTarget()) == null) {
+                throw new ChainException("Invalid edge: " + edge.getSource() + " -> " + edge.getTarget());
+            }
+            definition.addEdge(edge);
 //            }
         }
 
@@ -116,11 +150,16 @@ public class ChainParser {
     private Node parseNode(JSONObject chainJSONObject, JSONObject nodeObject) {
         String type = nodeObject.getString("type");
         if (StringUtil.noText(type)) {
-            return null;
+            throw new ChainException("Node type is required");
         }
 
         NodeParser<?> nodeParser = nodeParserMap.get(type);
-        return nodeParser == null ? null : nodeParser.parse(nodeObject, chainJSONObject, this);
+        if (nodeParser == null) {
+            throw new ChainException("Unknown node type: " + type);
+        }
+        Node node = nodeParser.parse(nodeObject, chainJSONObject, this);
+        if (node == null) throw new ChainException("Node parser returned null for type: " + type);
+        return node;
     }
 
 
@@ -146,7 +185,7 @@ public class ChainParser {
     public void addAllParsers(Map<String, NodeParser<?>> defaultNodeParsers) {
         this.nodeParserMap.putAll(defaultNodeParsers);
     }
-    
+
 
     public static Builder builder() {
         return new Builder();

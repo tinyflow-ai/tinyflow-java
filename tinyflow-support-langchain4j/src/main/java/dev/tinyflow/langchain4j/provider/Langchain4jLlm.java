@@ -3,6 +3,7 @@ package dev.tinyflow.langchain4j.provider;
 import dev.langchain4j.data.message.*;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.response.ChatResponse;
+import dev.langchain4j.model.chat.request.ChatRequest;
 import dev.tinyflow.core.chain.Chain;
 import dev.tinyflow.core.llm.Llm;
 import dev.tinyflow.core.node.LlmNode;
@@ -47,16 +48,17 @@ public class Langchain4jLlm implements Llm {
         // 添加用户消息
         chatMessages.add(UserMessage.from(userContents));
 
-        // 发送请求并获取响应
-        ChatResponse response;
-
-        if (options != null) {
-            //TODO 如果有配置选项，使用模型特定的配置方式 可进行拦截model
-            response = chatModel.chat(chatMessages);
-        } else {
-            // 无配置选项的直接调用
-            response = chatModel.chat(chatMessages);
-        }
+        // 发送请求并保留 Tinyflow 的通用生成参数。
+        if (options == null) options = new ChatOptions();
+        ChatRequest request = ChatRequest.builder()
+                .messages(chatMessages)
+                .temperature(options.getTemperature() == null ? null : options.getTemperature().doubleValue())
+                .topP(options.getTopP() == null ? null : options.getTopP().doubleValue())
+                .topK(options.getTopK())
+                .maxOutputTokens(options.getMaxTokens())
+                .stopSequences(options.getStop())
+                .build();
+        ChatResponse response = chatModel.chat(request);
 
         if (response == null) {
             throw new RuntimeException("Langchain4jLLm can not get response!");
