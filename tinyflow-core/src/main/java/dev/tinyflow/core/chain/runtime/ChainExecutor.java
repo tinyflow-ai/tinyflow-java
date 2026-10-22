@@ -123,10 +123,14 @@ public class ChainExecutor {
         if (result == null || result.isEmpty()) {
             return;
         }
-        result.remove(ChainConsts.SCHEDULE_NEXT_NODE_DISABLED_KEY);
-        result.remove(ChainConsts.NODE_STATE_STATUS_KEY);
-        result.remove(ChainConsts.CHAIN_STATE_STATUS_KEY);
-        result.remove(ChainConsts.CHAIN_STATE_MESSAGE_KEY);
+        try {
+            result.remove(ChainConsts.SCHEDULE_NEXT_NODE_DISABLED_KEY);
+            result.remove(ChainConsts.NODE_STATE_STATUS_KEY);
+            result.remove(ChainConsts.CHAIN_STATE_STATUS_KEY);
+            result.remove(ChainConsts.CHAIN_STATE_MESSAGE_KEY);
+        } catch (UnsupportedOperationException ignored) {
+            // Some final nodes may return immutable results.
+        }
     }
 
     public String executeAsync(String definitionId, Map<String, Object> variables) {
@@ -240,8 +244,16 @@ public class ChainExecutor {
                 ChainStatus status = evt.getStatus();
                 if (status.isTerminal()) {
                     ChainState stateResult = chainStateRepository.load(stateInstanceId);
-                    Map<String, Object> execResult = stateResult.getExecuteResult();
-                    future.complete(execResult != null ? execResult : Collections.emptyMap());
+                    if (status.isSuccess()) {
+                        Map<String, Object> execResult = stateResult.getExecuteResult();
+                        future.complete(execResult != null
+                                ? execResult : Collections.emptyMap());
+                    } else {
+                        String message = stateResult.getError() == null
+                                ? "Chain execution failed with status " + status
+                                : stateResult.getError().getMessage();
+                        future.completeExceptionally(new ChainException(message));
+                    }
                 }
                 // 挂起状态
                 else if (status == ChainStatus.SUSPEND) {

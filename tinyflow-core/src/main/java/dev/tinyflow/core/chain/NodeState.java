@@ -38,6 +38,7 @@ public class NodeState implements Serializable {
 
     private AtomicInteger executeCount = new AtomicInteger(0);
     private List<String> executeEdgeIds = new ArrayList<>();
+    private boolean joinExecuted = false;
 
     ExceptionSummary error;
 
@@ -135,6 +136,14 @@ public class NodeState implements Serializable {
         this.executeEdgeIds = executeEdgeIds;
     }
 
+    public boolean isJoinExecuted() {
+        return joinExecuted;
+    }
+
+    public void setJoinExecuted(boolean joinExecuted) {
+        this.joinExecuted = joinExecuted;
+    }
+
     public ExceptionSummary getError() {
         return error;
     }
@@ -162,6 +171,23 @@ public class NodeState implements Serializable {
         List<String> triggerEdgeIds = this.triggerEdgeIds;
         return triggerEdgeIds.size() >= shouldBeTriggerIds.size()
                 && shouldBeTriggerIds.parallelStream().allMatch(triggerEdgeIds::contains);
+    }
+
+    /**
+     * A node with multiple inward edges is a strict fan-in barrier. It may
+     * execute only once, after every required inbound edge has been triggered.
+     */
+    public boolean acquireFanInExecution() {
+        ChainDefinition definition = Chain.currentChain().getDefinition();
+        List<Edge> inwardEdges = definition.getInwardEdge(nodeId);
+        if (inwardEdges == null || inwardEdges.size() <= 1) {
+            return true;
+        }
+        if (joinExecuted || !isUpstreamFullyExecuted()) {
+            return false;
+        }
+        joinExecuted = true;
+        return true;
     }
 
     public void recordTrigger(String fromEdgeId) {

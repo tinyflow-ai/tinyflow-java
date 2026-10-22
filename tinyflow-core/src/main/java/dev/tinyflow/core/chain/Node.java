@@ -48,6 +48,7 @@ public abstract class Node implements Serializable {
     protected boolean resetRetryCountAfterNormal = false;
     protected int maxRetryCount = 0;
     protected long retryIntervalMs = 3000;
+    protected NodeFailureStrategy failureStrategy = NodeFailureStrategy.FAIL_FAST;
 
     // 算力消耗定义，积分消耗
     protected String computeCostExpr;
@@ -196,6 +197,15 @@ public abstract class Node implements Serializable {
 
     public void setRetryIntervalMs(long retryIntervalMs) {
         this.retryIntervalMs = retryIntervalMs;
+    }
+
+    public NodeFailureStrategy getFailureStrategy() {
+        return failureStrategy;
+    }
+
+    public void setFailureStrategy(NodeFailureStrategy failureStrategy) {
+        this.failureStrategy = failureStrategy == null
+                ? NodeFailureStrategy.FAIL_FAST : failureStrategy;
     }
 
     public String getComputeCostExpr() {

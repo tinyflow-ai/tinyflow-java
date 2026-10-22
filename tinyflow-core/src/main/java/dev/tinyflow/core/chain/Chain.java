@@ -343,8 +343,28 @@ public class Chain {
         return executeWithLock(stateInstanceId, 10, TimeUnit.SECONDS, () -> {
             NodeState newState = updateNodeStateSafely(node.id, s -> {
                 s.recordTrigger(edgeId);
-                return EnumSet.of(NodeStateField.TRIGGER_COUNT, NodeStateField.TRIGGER_EDGE_IDS);
+                boolean fanInReady = s.acquireFanInExecution();
+                EnumSet<NodeStateField> fields = EnumSet.of(
+                        NodeStateField.TRIGGER_COUNT,
+                        NodeStateField.TRIGGER_EDGE_IDS
+                );
+                if (fanInReady) {
+                    fields.add(NodeStateField.JOIN_EXECUTED);
+                }
+                return fields;
             });
+
+            if (hasUnsettledUpstreamNodes(node)) {
+                return true;
+            }
+            if (newState.getStatus() == NodeStatus.READY
+                    && !newState.isUpstreamFullyExecuted()) {
+                return true;
+            }
+            if (newState.isJoinExecuted()
+                    && newState.getExecuteCount().get() > 0) {
+                return true;
+            }
 
             NodeCondition condition = node.getCondition();
             if (condition == null) {
@@ -357,6 +377,7 @@ public class Chain {
                     state.addUncheckedNodeId(node.id);
                     return EnumSet.of(ChainStateField.UNCHECKED_NODE_IDS);
                 });
+                assertStrictFanInNotBlockedBySkippedNode(node);
             } else {
                 updateStateSafely(state -> {
                     if (state.removeUncheckedNodeId(node.id)) {
@@ -368,6 +389,24 @@ public class Chain {
             }
             return shouldSkipNode;
         });
+    }
+
+    private boolean hasUnsettledUpstreamNodes(Node node) {
+        List<Edge> inwardEdges = definition.getInwardEdge(node.getId());
+        if (inwardEdges == null || inwardEdges.size() <= 1) {
+            return false;
+        }
+        for (Edge edge : inwardEdges) {
+            NodeState upstreamState = nodeStateRepository.load(
+                    stateInstanceId, edge.getSource());
+            NodeStatus status = upstreamState.getStatus();
+            if (status != NodeStatus.SUCCEEDED
+                    && status != NodeStatus.SKIPPED
+                    && status != NodeStatus.FAILED) {
+                return true;
+            }
+        }
+        return false;
     }
 
 
@@ -401,6 +440,17 @@ public class Chain {
                 }
 
                 finalNodeStatus = prevNodeResult == null ? null : (NodeStatus) prevNodeResult.get(ChainConsts.NODE_STATE_STATUS_KEY);
+
+                // Downstream fan-in checks the upstream node state. Mark this
+                // node complete before scheduling so the last branch is visible
+                // to the barrier instead of still appearing RUNNING.
+                if (finalNodeStatus == null) {
+                    finalNodeStatus = NodeStatus.SUCCEEDED;
+                    updateNodeStateSafely(node.id, state -> {
+                        state.setStatus(NodeStatus.SUCCEEDED);
+                        return EnumSet.of(NodeStateField.STATUS);
+                    });
+                }
 
                 // 不调度下一个节点，由 node 自行调度，比如 Loop 循环
                 Boolean scheduleNextNodeDisabled = prevNodeResult == null ? null : (Boolean) prevNodeResult.get(ChainConsts.SCHEDULE_NEXT_NODE_DISABLED_KEY);
@@ -455,8 +505,20 @@ public class Chain {
                         scheduleNode(node, triggerEdgeId, TriggerType.RETRY, node.getRetryIntervalMs());
                     } else {
                         // close https://gitee.com/tinyflow-ai/tinyflow-java/issues/IEZAK0
-                        finalNodeStatus = NodeStatus.FAILED;
-                        finalChainStatus = handleNodeError(node.id, error);
+                        if (node.getFailureStrategy()
+                                == NodeFailureStrategy.SKIP_AND_CONTINUE) {
+                            Map<String, Object> skippedResult =
+                                    handleSkippedNode(node, error, triggerEdgeId);
+                            finalNodeStatus = NodeStatus.SKIPPED;
+                            updateNodeStateSafely(node.id, state -> {
+                                state.setStatus(NodeStatus.SKIPPED);
+                                return EnumSet.of(NodeStateField.STATUS);
+                            });
+                            scheduleNextForNode(node, skippedResult, triggerEdgeId);
+                        } else {
+                            finalNodeStatus = NodeStatus.FAILED;
+                            finalChainStatus = handleNodeError(node.id, error);
+                        }
                     }
                 }
             }
@@ -588,6 +650,7 @@ public class Chain {
                     state.addUncheckedEdgeId(edge.getId());
                     return EnumSet.of(ChainStateField.UNCHECKED_EDGE_IDS);
                 });
+                assertStrictFanInNotBlockedBySkippedEdge(edge);
                 eventManager.notifyEvent(new EdgeConditionCheckFailedEvent(this, edge, node, result), this);
             }
         }
@@ -616,6 +679,28 @@ public class Chain {
 
         // 比较两个节点的父节点ID是否相等
         return node.getParentId() != null && node.getParentId().equals(next.getParentId());
+    }
+
+    private void assertStrictFanInNotBlockedBySkippedNode(Node node) {
+        List<Edge> outwardEdges = definition.getOutwardEdge(node.getId());
+        if (outwardEdges == null) {
+            return;
+        }
+        for (Edge edge : outwardEdges) {
+            if (definition.getInwardEdge(edge.getTarget()).size() > 1) {
+                throw new ChainException("Strict fan-in cannot continue: node '"
+                        + node.getId() + "' was skipped before required edge '"
+                        + edge.getId() + "'.");
+            }
+        }
+    }
+
+    private void assertStrictFanInNotBlockedBySkippedEdge(Edge edge) {
+        if (definition.getInwardEdge(edge.getTarget()).size() > 1) {
+            throw new ChainException("Strict fan-in cannot continue: required edge '"
+                    + edge.getId() + "' targeting node '" + edge.getTarget()
+                    + "' did not satisfy its condition.");
+        }
     }
 
 
@@ -655,6 +740,27 @@ public class Chain {
         setStatusAndNotifyEvent(ChainStatus.FAILED);
         eventManager.notifyChainError(throwable, this);
         return ChainStatus.FAILED;
+    }
+
+    private Map<String, Object> handleSkippedNode(
+            Node node, Throwable throwable, String triggerEdgeId) {
+        String message = throwable == null ? "unknown error" : throwable.getMessage();
+        if (message == null || message.trim().isEmpty()) {
+            message = throwable.getClass().getSimpleName();
+        }
+        final String errorMessage = message;
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put(ChainConsts.NODE_STATE_STATUS_KEY, NodeStatus.SKIPPED);
+        result.put("error", errorMessage);
+        result.put("skippedNodeId", node.getId());
+
+        updateStateSafely(state -> {
+            state.setExecuteResult(result);
+            state.getMemory().put(node.getId() + ".error", errorMessage);
+            state.getMemory().put(node.getId() + ".skipped", true);
+            return EnumSet.of(ChainStateField.EXECUTE_RESULT, ChainStateField.MEMORY);
+        });
+        return result;
     }
 
     public void suspend() {

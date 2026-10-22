@@ -20,6 +20,7 @@ import com.alibaba.fastjson.JSONArray;
 import com.alibaba.fastjson.JSONObject;
 import dev.tinyflow.core.chain.DataType;
 import dev.tinyflow.core.chain.JsCodeCondition;
+import dev.tinyflow.core.chain.NodeFailureStrategy;
 import dev.tinyflow.core.chain.Parameter;
 import dev.tinyflow.core.chain.RefType;
 import dev.tinyflow.core.node.BaseNode;
@@ -210,6 +211,11 @@ public abstract class BaseNodeParser<T extends BaseNode> implements NodeParser<T
                     node.setMaxRetryCount(maxRetryCount);
                 }
                 // 错误重试 end =======
+
+                String failureStrategy = data.getString("failureStrategy");
+                if (StringUtil.hasText(failureStrategy)) {
+                    node.setFailureStrategy(NodeFailureStrategy.of(failureStrategy));
+                }
             }
         }
 
