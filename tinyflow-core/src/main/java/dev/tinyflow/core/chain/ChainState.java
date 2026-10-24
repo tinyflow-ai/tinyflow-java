@@ -50,6 +50,7 @@ public class ChainState implements Serializable {
 
     private List<String> uncheckedEdgeIds;
     private List<String> uncheckedNodeIds;
+    private int activeTriggerCount;
 
     // 算力消耗定义，积分消耗
     private long computeCost;
@@ -133,6 +134,24 @@ public class ChainState implements Serializable {
 
     public List<String> getTriggerEdgeIds() {
         return triggerEdgeIds;
+    }
+
+    public int getActiveTriggerCount() {
+        return activeTriggerCount;
+    }
+
+    public void setActiveTriggerCount(int activeTriggerCount) {
+        this.activeTriggerCount = Math.max(0, activeTriggerCount);
+    }
+
+    public int incrementActiveTriggerCount() {
+        activeTriggerCount++;
+        return activeTriggerCount;
+    }
+
+    public int decrementActiveTriggerCount() {
+        activeTriggerCount = Math.max(0, activeTriggerCount - 1);
+        return activeTriggerCount;
     }
 
     public void setTriggerEdgeIds(List<String> triggerEdgeIds) {
@@ -321,6 +340,7 @@ public class ChainState implements Serializable {
         this.status = ChainStatus.READY;
         this.message = null;
         this.error = null;
+        this.activeTriggerCount = 0;
     }
 
 
@@ -598,6 +618,7 @@ public class ChainState implements Serializable {
                 ", chainDefinitionId='" + chainDefinitionId + '\'' +
                 ", memory=" + memory +
                 ", executeResult=" + executeResult +
+                ", activeTriggerCount=" + activeTriggerCount +
                 ", environment=" + environment +
                 ", computeCost=" + computeCost +
                 ", suspendNodeIds=" + suspendNodeIds +

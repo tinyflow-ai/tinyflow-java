@@ -224,8 +224,11 @@ public class Chain {
             // 需要清空父级 chain 的 Trigger
             TriggerContext.setCurrentTrigger(null);
             updateStateSafely(state -> {
-                EnumSet<ChainStateField> fields = EnumSet.of(ChainStateField.STATUS);
+                EnumSet<ChainStateField> fields = EnumSet.of(
+                        ChainStateField.STATUS,
+                        ChainStateField.ACTIVE_TRIGGER_COUNT);
                 state.setStatus(ChainStatus.RUNNING);
+                state.setActiveTriggerCount(0);
 
                 if (variables != null && !variables.isEmpty()) {
                     state.getMemory().putAll(variables);
@@ -318,6 +321,7 @@ public class Chain {
             }
             handleNodeResult(node, nodeResult, triggerEdgeId, error);
         } finally {
+            finishTriggerExecution();
             EXECUTION_THREAD_LOCAL.remove();
         }
     }
@@ -341,9 +345,12 @@ public class Chain {
 
     private boolean shouldSkipNode(Node node, String edgeId) {
         return executeWithLock(stateInstanceId, 10, TimeUnit.SECONDS, () -> {
+            AtomicReference<Boolean> joinExecutionClaimed =
+                    new AtomicReference<>(false);
             NodeState newState = updateNodeStateSafely(node.id, s -> {
                 s.recordTrigger(edgeId);
                 boolean fanInReady = s.acquireFanInExecution();
+                joinExecutionClaimed.set(fanInReady && s.isJoinExecuted());
                 EnumSet<NodeStateField> fields = EnumSet.of(
                         NodeStateField.TRIGGER_COUNT,
                         NodeStateField.TRIGGER_EDGE_IDS
@@ -361,8 +368,7 @@ public class Chain {
                     && !newState.isUpstreamFullyExecuted()) {
                 return true;
             }
-            if (newState.isJoinExecuted()
-                    && newState.getExecuteCount().get() > 0) {
+            if (newState.isJoinExecuted() && !joinExecutionClaimed.get()) {
                 return true;
             }
 
@@ -650,7 +656,7 @@ public class Chain {
                     state.addUncheckedEdgeId(edge.getId());
                     return EnumSet.of(ChainStateField.UNCHECKED_EDGE_IDS);
                 });
-                assertStrictFanInNotBlockedBySkippedEdge(edge);
+                resolveUnreachableNode(nextNode, new HashSet<String>());
                 eventManager.notifyEvent(new EdgeConditionCheckFailedEvent(this, edge, node, result), this);
             }
         }
@@ -695,16 +701,78 @@ public class Chain {
         }
     }
 
-    private void assertStrictFanInNotBlockedBySkippedEdge(Edge edge) {
-        if (definition.getInwardEdge(edge.getTarget()).size() > 1) {
-            throw new ChainException("Strict fan-in cannot continue: required edge '"
-                    + edge.getId() + "' targeting node '" + edge.getTarget()
-                    + "' did not satisfy its condition.");
+    private void resolveUnreachableNode(Node target, Set<String> visited) {
+        if (target == null || !visited.add(target.getId())) {
+            return;
+        }
+        List<Edge> inwardEdges = definition.getInwardEdge(target.getId());
+        if (inwardEdges == null || inwardEdges.isEmpty()) {
+            return;
+        }
+        ChainState state = getState();
+        List<String> scheduledEdgeIds = state == null
+                ? Collections.emptyList() : state.getTriggerEdgeIds();
+        List<String> uncheckedEdgeIds = state == null
+                ? Collections.emptyList() : state.getUncheckedEdgeIds();
+        boolean allResolved = inwardEdges.stream().allMatch(edge ->
+                (scheduledEdgeIds != null && scheduledEdgeIds.contains(edge.getId()))
+                        || (uncheckedEdgeIds != null
+                        && uncheckedEdgeIds.contains(edge.getId())));
+        if (!allResolved) {
+            return;
+        }
+        boolean hasActiveInboundEdge = inwardEdges.stream()
+                .map(Edge::getId)
+                .anyMatch(edgeId -> scheduledEdgeIds != null
+                        && scheduledEdgeIds.contains(edgeId));
+        if (hasActiveInboundEdge) {
+            scheduleNode(target, null, TriggerType.NEXT, 0L);
+            return;
+        }
+
+        AtomicReference<Boolean> skipped = new AtomicReference<>(false);
+        updateNodeStateSafely(target.getId(), nodeState -> {
+            if (nodeState.getStatus() == NodeStatus.SKIPPED
+                    || nodeState.getStatus() == NodeStatus.SUCCEEDED
+                    || nodeState.getStatus() == NodeStatus.RUNNING) {
+                return null;
+            }
+            nodeState.setStatus(NodeStatus.SKIPPED);
+            skipped.set(true);
+            return EnumSet.of(NodeStateField.STATUS);
+        });
+        if (!skipped.get()) {
+            return;
+        }
+
+        List<Edge> outwardEdges = definition.getOutwardEdge(target.getId());
+        if (outwardEdges == null) {
+            return;
+        }
+        for (Edge edge : outwardEdges) {
+            updateStateSafely(chainState -> {
+                if (chainState.getTriggerEdgeIds() != null
+                        && chainState.getTriggerEdgeIds().contains(edge.getId())) {
+                    return null;
+                }
+                chainState.addUncheckedEdgeId(edge.getId());
+                return EnumSet.of(ChainStateField.UNCHECKED_EDGE_IDS);
+            });
+            resolveUnreachableNode(
+                    definition.getNodeById(edge.getTarget()), visited);
         }
     }
 
 
     public void scheduleNode(Node node, String edgeId, TriggerType type, long delayMs) {
+        updateStateSafely(state -> {
+            if (state.getStatus() != ChainStatus.RUNNING) {
+                return null;
+            }
+            state.incrementActiveTriggerCount();
+            return EnumSet.of(ChainStateField.ACTIVE_TRIGGER_COUNT);
+        });
+
         Trigger trigger = new Trigger();
         trigger.setStateInstanceId(stateInstanceId);
         trigger.setEdgeId(edgeId);
@@ -722,6 +790,60 @@ public class Chain {
         }
 
         getTriggerScheduler().schedule(trigger);
+    }
+
+    private void finishTriggerExecution() {
+        AtomicReference<ChainStatus> before = new AtomicReference<>();
+        AtomicReference<Boolean> completed = new AtomicReference<>(false);
+        updateStateSafely(state -> {
+            int remaining = state.decrementActiveTriggerCount();
+            EnumSet<ChainStateField> fields = EnumSet.of(
+                    ChainStateField.ACTIVE_TRIGGER_COUNT);
+            if (remaining == 0 && state.getStatus() == ChainStatus.RUNNING) {
+                before.set(state.getStatus());
+                state.setExecuteResult(buildNoActiveBranchResult(state));
+                state.setStatus(ChainStatus.SUCCEEDED);
+                fields.add(ChainStateField.EXECUTE_RESULT);
+                fields.add(ChainStateField.STATUS);
+                completed.set(true);
+            }
+            return fields;
+        });
+
+        if (completed.get()) {
+            notifyEvent(new ChainStatusChangeEvent(
+                    this, ChainStatus.SUCCEEDED, before.get()));
+            eventManager.notifyEvent(new ChainEndEvent(this), this);
+        }
+    }
+
+    private Map<String, Object> buildNoActiveBranchResult(ChainState state) {
+        List<Map<String, Object>> skippedEdges = new ArrayList<>();
+        List<String> uncheckedEdgeIds = state.getUncheckedEdgeIds();
+        if (uncheckedEdgeIds != null) {
+            for (String edgeId : uncheckedEdgeIds) {
+                Edge edge = definition.getEdgeById(edgeId);
+                if (edge == null) {
+                    continue;
+                }
+                Map<String, Object> item = new LinkedHashMap<>();
+                item.put("edgeId", edge.getId());
+                item.put("sourceNodeId", edge.getSource());
+                item.put("targetNodeId", edge.getTarget());
+                if (edge.getCondition() instanceof JsCodeCondition) {
+                    item.put("condition",
+                            ((JsCodeCondition) edge.getCondition()).getCode());
+                }
+                item.put("matched", false);
+                skippedEdges.add(item);
+            }
+        }
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("skipped", true);
+        result.put("reason", "NO_ACTIVE_BRANCH");
+        result.put("skippedEdges", skippedEdges);
+        return result;
     }
 
 

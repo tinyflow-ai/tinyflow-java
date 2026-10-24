@@ -17,6 +17,7 @@ package dev.tinyflow.core.chain;
 
 import java.io.Serializable;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -167,10 +168,18 @@ public class NodeState implements Serializable {
             return true;
         }
 
-        List<String> shouldBeTriggerIds = inwardEdges.stream().map(Edge::getId).collect(Collectors.toList());
-        List<String> triggerEdgeIds = this.triggerEdgeIds;
-        return triggerEdgeIds.size() >= shouldBeTriggerIds.size()
-                && shouldBeTriggerIds.parallelStream().allMatch(triggerEdgeIds::contains);
+        List<String> requiredEdgeIds = inwardEdges.stream()
+                .map(Edge::getId)
+                .collect(Collectors.toList());
+        ChainState chainState = Chain.currentChain().getState();
+        List<String> scheduledEdgeIds = chainState == null
+                ? Collections.emptyList() : chainState.getTriggerEdgeIds();
+        List<String> uncheckedEdgeIds = chainState == null
+                ? Collections.emptyList() : chainState.getUncheckedEdgeIds();
+        return requiredEdgeIds.stream().allMatch(edgeId ->
+                triggerEdgeIds.contains(edgeId)
+                        || (scheduledEdgeIds != null && scheduledEdgeIds.contains(edgeId))
+                        || (uncheckedEdgeIds != null && uncheckedEdgeIds.contains(edgeId)));
     }
 
     /**
