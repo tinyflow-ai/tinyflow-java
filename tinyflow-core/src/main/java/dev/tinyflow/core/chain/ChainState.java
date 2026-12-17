@@ -30,16 +30,11 @@ import dev.tinyflow.core.util.TextTemplate;
 
 import java.io.IOException;
 import java.io.Serializable;
-import java.math.BigDecimal;
 import java.lang.reflect.Type;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
-/**
- * 流程实例的可持久化状态，包括输入记忆、环境变量、挂起信息、执行结果和版本号。
- * 节点执行器通过该对象实现暂停、恢复以及跨线程状态传递。
- */
 public class ChainState implements Serializable {
 
     private String instanceId;
@@ -55,6 +50,7 @@ public class ChainState implements Serializable {
 
     private List<String> uncheckedEdgeIds;
     private List<String> uncheckedNodeIds;
+    private int activeTriggerCount;
 
     // 算力消耗定义，积分消耗
     private long computeCost;
@@ -138,6 +134,24 @@ public class ChainState implements Serializable {
 
     public List<String> getTriggerEdgeIds() {
         return triggerEdgeIds;
+    }
+
+    public int getActiveTriggerCount() {
+        return activeTriggerCount;
+    }
+
+    public void setActiveTriggerCount(int activeTriggerCount) {
+        this.activeTriggerCount = Math.max(0, activeTriggerCount);
+    }
+
+    public int incrementActiveTriggerCount() {
+        activeTriggerCount++;
+        return activeTriggerCount;
+    }
+
+    public int decrementActiveTriggerCount() {
+        activeTriggerCount = Math.max(0, activeTriggerCount - 1);
+        return activeTriggerCount;
     }
 
     public void setTriggerEdgeIds(List<String> triggerEdgeIds) {
@@ -305,7 +319,7 @@ public class ChainState implements Serializable {
     public static ChainState fromJSON(String jsonString) {
         ParserConfig config = new ParserConfig();
         config.putDeserializer(ChainState.class, new ChainDeserializer());
-        return JSON.parseObject(jsonString, ChainState.class, config);
+        return JSON.parseObject(jsonString, ChainState.class, config, Feature.SupportAutoType);
     }
 
     public String toJSON() {
@@ -326,11 +340,7 @@ public class ChainState implements Serializable {
         this.status = ChainStatus.READY;
         this.message = null;
         this.error = null;
-        this.triggerEdgeIds = null;
-        this.triggerNodeIds = null;
-        this.uncheckedEdgeIds = null;
-        this.uncheckedNodeIds = null;
-        this.version = 0;
+        this.activeTriggerCount = 0;
     }
 
 
@@ -439,11 +449,11 @@ public class ChainState implements Serializable {
                 value = TextTemplate.of(parameter.getValue())
                         .formatToString(Arrays.asList(formatArgs, getEnvMap(), getStartParameters()));
 
-                if (value == null || (value instanceof String && StringUtil.noText((String) value))) {
+                if (value == null) {
                     value = this.resolveValue(parameter.getName());
                 }
 
-                if (isNullOrBlank(value) && parameter.getDefaultValue() != null) {
+                if (value == null && parameter.getDefaultValue() != null) {
                     value = parameter.getDefaultValue();
                 }
             } else if (refType == RefType.REF) {
@@ -523,9 +533,7 @@ public class ChainState implements Serializable {
                 if (parameter.getDataType() == DataType.Boolean) {
                     value = "true".equalsIgnoreCase((String) value) || "1".equalsIgnoreCase((String) value);
                 } else if (parameter.getDataType() == DataType.Number) {
-                    String number = (String) value;
-                    value = (number.indexOf('.') >= 0 || number.indexOf('e') >= 0 || number.indexOf('E') >= 0)
-                            ? new BigDecimal(number) : Long.parseLong(number);
+                    value = Long.parseLong((String) value);
                 } else if (parameter.getDataType() == DataType.Array) {
                     value = JSON.parseArray((String) value);
                 }
@@ -610,6 +618,7 @@ public class ChainState implements Serializable {
                 ", chainDefinitionId='" + chainDefinitionId + '\'' +
                 ", memory=" + memory +
                 ", executeResult=" + executeResult +
+                ", activeTriggerCount=" + activeTriggerCount +
                 ", environment=" + environment +
                 ", computeCost=" + computeCost +
                 ", suspendNodeIds=" + suspendNodeIds +

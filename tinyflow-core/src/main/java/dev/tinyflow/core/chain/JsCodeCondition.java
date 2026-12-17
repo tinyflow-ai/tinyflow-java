@@ -20,6 +20,8 @@ import dev.tinyflow.core.util.JsConditionUtil;
 import dev.tinyflow.core.util.Maps;
 
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 
 /**
  * 使用 JavaScript 表达式计算节点或边条件的实现。
@@ -45,14 +47,23 @@ public class JsCodeCondition implements NodeCondition, EdgeCondition {
 
     @Override
     public boolean check(Chain chain, Edge edge, Map<String, Object> executeResult) {
+        Map<String, Object> sourceResult =
+                chain.getState().getNodeExecuteResult(edge.getSource());
+        Set<String> availableFields = new TreeSet<>();
+        availableFields.addAll(sourceResult.keySet());
+        if (executeResult != null) {
+            availableFields.addAll(executeResult.keySet());
+        }
         try {
             Maps map = Maps.of("_edge", edge).set("_chain", chain);
+            map.putAll(sourceResult);
             if (executeResult != null) {
                 map.putAll(executeResult);
             }
             return JsConditionUtil.eval(code, chain, map);
         } catch (Exception e) {
-            throw new JsCodeException("edge check failed: " + e.getMessage(), e);
+            throw new JsCodeException("edge check failed: " + e.getMessage()
+                    + "\nAvailable fields: " + String.join(", ", availableFields), e);
         }
 
     }

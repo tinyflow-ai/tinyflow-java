@@ -85,8 +85,8 @@ public class AgentsFlexLlm implements Llm {
             AtomicReference<Throwable> errorRef = new AtomicReference<>();
             chatModel.chatStream(prompt, new StreamResponseListener() {
                 @Override
-                public void onStart(StreamContext context) {
-                    listener.onStart(context);
+                public void onOpen(StreamContext context) {
+                    listener.onOpen(context);
                 }
 
                 @Override
@@ -95,18 +95,18 @@ public class AgentsFlexLlm implements Llm {
                 }
 
                 @Override
-                public void onFailure(StreamContext context, Throwable throwable) {
+                public void onError(StreamContext context, Throwable throwable) {
                     try {
-                        listener.onFailure(context, throwable);
+                        listener.onError(context, throwable);
                     } finally {
                         errorRef.set(throwable);
                     }
                 }
 
                 @Override
-                public void onStop(StreamContext context) {
+                public void onClose(StreamContext context) {
                     try {
-                        listener.onStop(context);
+                        listener.onClose(context);
                     } finally {
                         Throwable error = errorRef.get();
                         if (error != null) {

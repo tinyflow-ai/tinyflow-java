@@ -22,7 +22,8 @@ public enum NodeStatus {
     SUSPEND(5),
     ERROR(10), //发生错误
     SUCCEEDED(20), //正常结束
-    FAILED(21); //错误结束
+    FAILED(21), //错误结束
+    SKIPPED(22); //按节点失败策略跳过
 
     final int value;
 
