@@ -1,5 +1,12 @@
 # Tinyflow-java ChangeLog
 
+## v2.0.9 20261217
+- refactor(core): enhance chain execution and trigger scheduling mechanisms
+- fix: Workflow downstream node not waiting for upstream node to complete execution bug
+- fix: Fix the execution logic of workflow edge node attributes. If the condition is false, it will recursively mark the entire unreachable sub path
+- fix: Fix the problem of multi branch and multi branch aggregation in workflow loop nodes
+- refactor(chain): redesign fan-in barrier mechanism
+
 ## v2.0.8 20260825
 - docs(core): add comprehensive documentation for core components and improve thread safety 
 - refactor(core): replace StringUtil.noText with isNullOrBlank method
